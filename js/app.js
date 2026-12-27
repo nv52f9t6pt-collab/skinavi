@@ -4,7 +4,7 @@ const get = (k, d) => { try { return JSON.parse(localStorage.getItem('nv_' + k))
 const db = () => new Promise((y, n) => { const r = indexedDB.open('skinavi', 1); r.onupgradeneeded = () => r.result.createObjectStore('o'); r.onsuccess = () => y(r.result); r.onerror = () => n(r.error) });
 const idb = async (m, ...a) => { const d = await db(); return new Promise((y, n) => { const r = d.transaction('o', 'readwrite').objectStore('o')[m](...a); r.onsuccess = () => { y(r.result); d.close() }; r.onerror = () => { n(r.error); d.close() } }) };
 const today = () => new Date().toLocaleDateString('sv');
-const VERSION = '7.0';
+const VERSION = '7.1';
 
 // ---------- Zustand ----------
 const O = { wait: 4, ton: 1, bild: 'winter', hell: 'auto', drei: 0, kurs: 1, puffer: 5, ...get('opt', {}) }; O.lvl ??= get('st', {}).lvl || 2; const saveO = () => set('opt', O);

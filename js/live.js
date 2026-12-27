@@ -20,7 +20,7 @@ function parseLive(j) {
   const P = k => arr(j.pois?.[k]);
   for (const p of P('202')) { const o = r.huts[p.id] = { st: st(p.status), name: clean(p.popup?.title), text: clean(p.searchdesc), img: p.popup?.info?.img || '' }; if (o.st != null) { r.n.h[1]++; r.n.h[0] += o.st } }
   for (const [k, art] of [['394', 'Snowpark'], ['363', 'Funslope'], ['385', 'Rennstrecke'], ['1107', 'SkiMovie']]) for (const p of P(k)) r.extra.push({ art, st: st(p.status), name: clean(p.popup?.title), text: clean(p.searchdesc) });
-  for (const k of ['2807', '2809', '2820', '2816']) for (const p of P(k)) { const u = p.popup?.info?.img; if (u && /^https:\/\//.test(u)) r.cams.push({ id: String(p.id), name: clean(p.popup?.title).replace(/ Livestream$/, ''), img: u }) }
+  for (const k of ['2807', '2809', '2820', '2816']) for (const p of P(k)) { const u = p.popup?.info?.img; if (u && /^https:\/\//.test(u) && !u.includes('livestream.saalbach')) r.cams.push({ id: String(p.id), name: clean(p.popup?.title).replace(/ Livestream$/, ''), img: u }) }
   // Betrieb? Wenn kaum ein Lift offen ist, sagt der Status nichts über einzelne Lifte
   r.betrieb = r.n.l[1] > 0 && r.n.l[0] / r.n.l[1] > .2; return r;
 }
