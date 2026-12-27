@@ -1,7 +1,24 @@
-// Skinavi: zeigt sofort die gespeicherte Kopie und holt im Hintergrund die neueste. Räumt nur eigene Speicher auf.
-const C='skinavi-6',F=['./','manifest.webmanifest'];
-self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting())));
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('skinavi-')&&x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
-self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin)return;
-const net=fetch(e.request.url,{cache:'no-cache'}).then(r=>{if(r.ok){const k=r.clone();e.waitUntil(caches.open(C).then(c=>c.put(e.request,k)))}return r});
-e.respondWith(caches.open(C).then(c=>c.match(e.request,{ignoreSearch:true})).then(r=>{if(r){net.catch(()=>{});return r}return net}))});
+// Skinavi offline: App und Pistendaten sofort aus dem Speicher, neue Fassung im Hintergrund. Kacheln bleiben über Updates hinweg.
+const C = 'skinavi-7a', KARTE = 'karte-skinavi', ML = 'https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl';
+const F = ['./', 'style.css', 'js/core.js', 'js/data.js', 'js/nav.js', 'js/plan.js', 'js/live.js', 'js/map.js', 'js/ui.js', 'js/app.js', 'js/pages.js', 'data/ski.json', 'manifest.webmanifest', 'icon.svg', 'icon-180.png'];
+self.addEventListener('install', e => e.waitUntil(caches.open(C).then(async c => { await c.addAll(F.map(u => new Request(u, { cache: 'reload' }))); await Promise.allSettled([ML + '.js', ML + '.css'].map(u => c.add(new Request(u, { mode: 'cors' })))) }).then(() => self.skipWaiting())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('skinavi-') && x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
+const kachel = u => u.hostname == 'mapsneu.wien.gv.at' || u.hostname == 's3.amazonaws.com' && u.pathname.startsWith('/elevation-tiles-prod/');
+let n = 0; async function knapp() { if (++n % 200) return; const c = await caches.open(KARTE), k = await c.keys(); if (k.length > 9000) await Promise.all(k.slice(0, k.length - 8000).map(x => c.delete(x))) }
+// Kein Netz und Kachel fehlt: passenden Ausschnitt aus einer gröberen gespeicherten Kachel vergrößern
+async function ersatz(c, url) {
+  const m = url.match(/^(.*google3857\/)(\d+)\/(\d+)\/(\d+)\.jpeg$/); if (!m) return null; const z = +m[2], y = +m[3], x = +m[4];
+  for (let n = 1; n < 6 && z - n > 8; n++) { const h = await c.match(`${m[1]}${z - n}/${y >> n}/${x >> n}.jpeg`); if (!h) continue; const b = await createImageBitmap(await h.blob()), k = 2 ** n, s = b.width / k, q = new OffscreenCanvas(256, 256); q.getContext('2d').drawImage(b, (x % k) * s, (y % k) * s, s, s, 0, 0, 256, 256); return new Response(await q.convertToBlob({ type: 'image/jpeg', quality: .8 }), { headers: { 'content-type': 'image/jpeg', 'access-control-allow-origin': '*' } }) }
+  return null;
+}
+self.addEventListener('fetch', e => {
+  const r = e.request, u = new URL(r.url); if (r.method != 'GET') return;
+  if (kachel(u)) return e.respondWith(caches.open(KARTE).then(async c => {
+    const h = await c.match(r.url); if (h) return h; const p = fetch(r); p.then(x => x.ok && c.put(r.url, x.clone()).then(knapp)).catch(() => { });
+    const x = await Promise.race([p.catch(() => null), new Promise(y => setTimeout(y, 5000))]); if (x) return x; return await ersatz(c, r.url).catch(() => null) || p;
+  }));
+  if (u.href.startsWith(ML)) return e.respondWith(caches.open(C).then(async c => { const h = await c.match(u.href); if (h) return h; const x = await fetch(r); if (x.ok) e.waitUntil(c.put(u.href, x.clone())); return x }));
+  if (u.origin != location.origin) return;
+  // Eigene Dateien: gespeicherte Fassung sofort. Eine neue Fassung kommt als Ganzes über einen neuen Speichernamen.
+  e.respondWith(caches.open(C).then(async c => { const h = await c.match(r, { ignoreSearch: true }) || (r.mode == 'navigate' ? await c.match('./') : null); if (h) return h; const x = await fetch(r); return x }));
+});

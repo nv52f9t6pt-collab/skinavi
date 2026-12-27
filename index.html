@@ -1,251 +1,47 @@
 <!DOCTYPE html>
-<html lang="de"><head><meta charset="utf-8"><title>Skinavi Saalbach</title>
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#c8142b"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Skinavi">
-<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg">
-<script>{const c=document.createElement('canvas');c.width=c.height=180;const x=c.getContext('2d');x.fillStyle='#c8142b';x.fillRect(0,0,180,180);x.fillStyle='#fff';x.beginPath();x.moveTo(90,32);x.lineTo(139,144);x.lineTo(90,120);x.lineTo(41,144);x.fill();const l=document.createElement('link');l.rel='apple-touch-icon';l.href=c.toDataURL('image/png');document.head.append(l)}</script>
-<style>
-*{box-sizing:border-box;min-width:0}html,body{height:100%;margin:0}
-body{display:flex;flex-direction:column;font:17px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;color:#241318;background:#fff;overflow:hidden;overscroll-behavior:none}
-button,select{font:inherit;font-weight:600;min-height:50px;border-radius:12px;border:2px solid #c8142b;background:#fff;color:#a30f22;padding:4px 14px}
-button.on,button.go{background:#c8142b;color:#fff}:focus-visible{outline:3px solid #0a64b4;outline-offset:2px}
-#top{background:#c8142b;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 12px;display:grid;grid-template-columns:84px 1fr;gap:12px;align-items:center}
-#arrow{width:84px;height:84px;border-radius:50%;background:#fff}#arrow svg{width:100%;height:100%;display:block}
-#next{font-size:25px;font-weight:800;line-height:1.1}#sub{margin-top:4px}#warn{grid-column:1/-1;background:#fff;color:#a30f22;font-weight:700;border-radius:10px;padding:8px 12px}#warn:empty{display:none}
-#mapw{position:relative;flex:1;background:#f6eeee}canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
-#here{position:absolute;left:10px;top:10px;max-width:calc(100% - 84px);background:#fff;border-radius:10px;padding:7px 12px;font-weight:600;box-shadow:0 1px 5px #0004}
-#fol{position:absolute;right:10px;top:10px;padding:4px 10px}#osm{position:absolute;right:6px;bottom:4px;font-size:12px;background:#fffc;padding:1px 5px;color:#444}
-#bar{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:10px 8px calc(10px + env(safe-area-inset-bottom));background:#fff}#bar button{padding:2px;font-size:15px}
-#rate{position:absolute;left:10px;right:10px;bottom:28px;background:#fff;border-radius:14px;padding:8px 12px;box-shadow:0 1px 8px #0005;font-weight:600}#rate[hidden]{display:none}
-.stars{display:flex}dialog .stars button,.stars button{width:46px;min-height:46px;margin:0;padding:0;border:0;background:none;color:#cdb3b7;font-size:30px;line-height:1}.stars button.f{color:#c8142b}
-.row{border-top:1px solid #efc9c6;padding:10px 0}.row b{font-size:18px}.row small{display:block;color:#6a4a52;font-size:14px}.dot{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:7px;vertical-align:-1px}
-dialog{border:0;border-radius:16px;width:min(94vw,520px);max-height:86vh;padding:20px;color:inherit}dialog::backdrop{background:#241318b0}
-dialog h2{margin:0 0 10px;font-size:24px}dialog button,dialog select,dialog input{width:100%;margin:5px 0}dialog input[type=search]{font:inherit;min-height:50px;border:2px solid #c8142b;border-radius:12px;padding:4px 14px}
-#steps{margin:0;padding:0;list-style:none}#steps li{padding:9px 0;border-top:1px solid #efc9c6}
-#stats{display:grid;grid-template-columns:1fr 1fr;gap:12px}#stats b{display:block;font-size:28px}
-#res button{text-align:left}.hint{font-size:15px;color:#6a4a52}
-</style></head><body>
-<header id="top"><div id="arrow"><svg viewBox="0 0 100 100"><g id="ar" transform="rotate(0 50 50)"><path d="M50 12 78 82 50 66 22 82z" fill="#c8142b"/></g></svg></div>
-<div aria-live="polite"><div id="next">Skinavi Saalbach</div><div id="sub">Tippe auf Start</div></div><div id="warn"></div></header>
-<div id="mapw"><canvas id="cv"></canvas><div id="here">Noch kein Standort</div><button id="fol" class="on">Folgen</button><div id="rate" hidden></div><div id="osm">© OpenStreetMap-Mitwirkende</div></div>
-<nav id="bar"><button id="bRoute">Ziel</button><button id="bSteps">Weg</button><button id="bHome">Heim</button><button id="bPist">Pisten</button><button id="bStat">Tage</button></nav>
-
-<dialog id="dStart"><h2>Skinavi Saalbach</h2><p id="dl">Beim ersten Start werden Lifte und Pisten geladen. Mach das im WLAN, danach geht es offline.</p>
-<button class="go" id="start">Mit GPS starten</button><button id="test">Testmodus: Standort antippen</button>
-<p class="hint">Der Pfeil ist eine Orientierungshilfe. Schilder, Sperren und offene Lifte gehen immer vor. Nur im Stand am Rand aufs Handy schauen.</p></dialog>
-<dialog id="dRoute"><h2>Wohin?</h2><label>Tagesrunde<select id="prog"></select></label><label>Schwierigste Piste<select id="lvl"><option value="1">Blau</option><option value="2" selected>Rot</option><option value="3">Schwarz</option></select></label>
-<div style="display:flex;gap:8px"><button id="prev">Lift zurück</button><button id="nxt">Lift weiter</button></div>
-<button id="car">Auto steht hier</button><p class="hint" id="carT" style="margin:0 0 6px"></p>
-<input type="search" id="q" placeholder="Oder Lift suchen" aria-label="Lift suchen"><div id="res"></div><button id="reload">Kartendaten neu laden</button><button data-x>Schließen</button></dialog>
-<dialog id="dSteps"><h2>Dein Weg</h2><ol id="steps"></ol><button data-x>Schließen</button></dialog>
-<dialog id="dPist"><h2>Meine Pisten</h2><select id="sort" aria-label="Sortierung"><option value="best">Beste zuerst</option><option value="last">Zuletzt gefahren</option><option value="open">Noch nicht bewertet</option><option value="all">Alle Pisten nach Nummer</option></select><div id="plist"></div><button id="share">Bestenliste teilen</button><button data-x>Schließen</button></dialog>
-<dialog id="dStat"><h2>Meine Tage</h2><select id="dsel" aria-label="Tag"></select><div id="stats"></div><button id="gpx">Spur als GPX speichern</button><p class="hint">Gezählt wird nur, solange die App offen und der Bildschirm an ist.</p><button data-x>Schließen</button></dialog>
-<script>
-// Lifte: Nummer -> [Name, öffnet, schließt]. Quelle: saalbach.com, Winter 2026/27 (Stand 27.12.2026).
-const LIFTS={A1:['Schattberg X-press','08:30','16:00'],A2:['Schattberg X-press II','08:30','16:00'],A3:['Westgipfelbahn','08:30','16:00'],A4:['Westgipfelbahn II','08:30','16:00'],A5:['Limberg','09:00','16:15'],A6:['Schattberg Sprinter','09:00','16:15'],A9:['Unterschwarzachbahn','08:30','16:30'],A10:['Bergfriedlift','08:30','16:30'],
-B1:['12er KOGEL','08:30','16:15'],B2:['12er KOGEL II','08:30','16:15'],B3:['12er Express','08:30','16:30'],B4:['12er NORD','08:30','16:15'],B5:['Zehner','09:00','16:15'],
-C1:['Hochalmbahn','08:30','16:15'],C2:['Spieleck','09:00','16:15'],C3:['Hochalm 6er','09:00','16:15'],
-D1:['Reiterkogelbahn','08:30','16:15'],D2:['Hasenauer','09:00','16:15'],D3:['Rosswald','09:00','16:15'],D6:['Reiter-Ost','09:00','16:15'],
-E1:['Reckmoos Nord','08:45','16:00'],E2:['Reckmoos Nord II','08:45','15:45'],E3:['Hochhörndl','09:00','15:45'],E4:['Reckmoos Süd','09:00','15:45'],E5:['TirolS','09:00','15:30'],E6:['TirolS II','09:00','16:00'],
-F1:['Streuböden','08:00','16:00'],F2:['Streuböden II','08:00','16:00'],F8:['Maiskopf','08:00','16:30'],G1:['Bernkogelbahn','08:30','16:00'],G2:['Bernkogel 6er','09:00','16:00'],G3:['Wetterkreuz','09:00','16:15'],
-H1:['Kohlmaisbahn','08:30','16:00'],H2:['Kohlmaisbahn II','08:30','16:00'],H4:['Panorama 6er','09:00','16:15'],H5:['Magic','09:00','16:15'],I1:['Schönleitenbahn','08:30','16:00'],I2:['Schönleitenbahn II','08:30','16:15'],I3:['Schönleiten 6er','09:00','16:15'],I4:['Polten','09:00','16:15'],
-L1:['Asitzbahn','08:00','16:15'],L2:['Asitzbahn II','08:00','16:15'],L3:['Steinbergbahn','08:00','16:15'],L4:['Steinbergbahn II','08:00','16:15'],L5:['Asitzgipfelbahn','09:00','16:00'],L6:['Muldenbahn','09:00','16:00'],L7:['Asitzkogelbahn','09:00','16:00']};
-// Andere Schreibweisen, unter denen ein Lift in OpenStreetMap stehen kann
-const ALIAS={L7:['Sportbahn'],B1:['Zwölferkogelbahn','Zwölferkogel'],B3:['Zwölfer Express'],B4:['Zwölfer Nord','Zwölfer-Nordbahn'],A1:['Schattberg Xpress','Schattbergbahn'],F1:['Streubödenbahn'],E5:['Tirol S'],E6:['Tirol S'],B5:['Zehnerkar']};
-// Schritt: "Lifte|Pisten danach"
-const PROG={
-leo:['Leogang-Runde ab Leogang','L1+L2|212','L5|219,219a','L7|222,164','I3|166,152','A1+A2|2,2a','I1+I2|162','I4|222','L6|215,206,205,203'],
-saal:['Saalbach und Schattberg','I1+I2|162,164','I3|166,157','H5|158,166','H4|155,152','A1+A2|4','A5|2,2a'],
-hint:['Hinterglemm','B3|38','B1+B2|30,31a','B5|31,30,37,37a','B1+B2|40','C1|51','C2|51','C3|56,57','D3|70','D2|79,80','D1|','A10|10','A9|8a'],
-tir:['Tirol-Runde','I1+I2|162,164','I3|166','H4|160,153a','G1|146','G2|148','D6|87,125','E5|','E4|121','E1|109','F8|105','F1+F2|110','E1+E2|122a','E3|122,123,124','E6|87','G3|146','A1+A2|2,2a'],
-fin:['The Challenge','I1+I2|162','I4|222','L6|215,212,211','L3+L4|212','L5|218','L7|222,164','I3|166','H4|160,153a','G1|146','G2|148','D6|87,125','E5|','E4|121','E1|109','F8|105','F1+F2|110','E1+E2|122a','E3|122,123,124','E6|80,81,82','D2|73,58','C2|52,51,50a','B4|30,31a','B5|31,30,37','A3+A4|7,4','A5|1,1b,1a','A1+A2|3,2a']};
-</script>
-<script>
-// Kern ohne Oberfläche: OSM-Daten -> Netz -> Wegsuche
-const LAT0=47.4,LON0=12.66,KX=111320*Math.cos(LAT0*Math.PI/180),KY=110540;
-const xy=(la,lo)=>[(lo-LON0)*KX,(LAT0-la)*KY],dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
-const norm=s=>(s||'').toLowerCase().replace(/ä/g,'a').replace(/ö/g,'o').replace(/ü/g,'u').replace(/ß/g,'ss').replace(/[^a-z0-9]/g,'');
-const DIFF={novice:1,easy:1,intermediate:2,advanced:3,expert:3,freeride:4,extreme:4};
-const plen=p=>{let s=0;for(let i=1;i<p.length;i++)s+=dist(p[i-1],p[i]);return s};
-function parse(json){const W=new Map();
- const add=(id,t,g)=>{if(!g||g.length<2)return;const o=W.get(id);if(o)o.t={...t,...o.t};else W.set(id,{t:{...t},g})};
- for(const e of json.elements){if(e.type=='way')add(e.id,e.tags||{},e.geometry);
-  if(e.type=='relation')for(const m of e.members||[])if(m.type=='way'&&m.geometry){const{type,route,...t}=e.tags;add(m.ref,t,m.geometry.filter(Boolean))}}
- const lifts=[],pistes=[],areas=[];
- for(const[id,w]of W){const t=w.t,p=w.g.map(q=>xy(q.lat,q.lon));
-  if(t.aerialway)lifts.push({id,ref:(t.ref||'').replace(/\s/g,''),name:t.name||t.ref||'Lift',kind:t.aerialway,p,len:plen(p)});
-  else if(t['piste:type']=='downhill'||t['piste:type']=='connection'){
-   const o={id,ref:t['piste:ref']||t.ref||'',name:t['piste:name']||t.name||'',d:t['piste:type']=='connection'?1:DIFF[t['piste:difficulty']]||2,con:t['piste:type']=='connection',p};
-   (t.area=='yes'||p.length>3&&dist(p[0],p.at(-1))<1?areas:pistes).push(o)}}
- return{lifts,pistes,areas}}
-class Heap{constructor(){this.a=[]}push(k,v){const a=this.a;let i=a.push([k,v])-1;while(i){const j=i-1>>1;if(a[j][0]<=a[i][0])break;[a[i],a[j]]=[a[j],a[i]];i=j}}
- pop(){const a=this.a,r=a[0],l=a.pop();if(a.length){a[0]=l;let i=0;for(;;){let c=2*i+1;if(c>=a.length)break;if(c+1<a.length&&a[c+1][0]<a[c][0])c++;if(a[i][0]<=a[c][0])break;[a[i],a[c]]=[a[c],a[i]];i=c}}return r}}
-function build(d){const N=[],E=[],K=new Map(),G=new Map(),S=100;
- const node=p=>{const k=p[0].toFixed(1)+','+p[1].toFixed(1);let i=K.get(k);if(i===undefined){i=N.push(p)-1;E.push([]);K.set(k,i);const g=Math.floor(p[0]/S)+','+Math.floor(p[1]/S);G.has(g)?G.get(g).push(i):G.set(g,[i])}return i};
- const near=(p,r)=>{const o=[],n=Math.ceil(r/S),a=Math.floor(p[0]/S),b=Math.floor(p[1]/S);for(let x=a-n;x<=a+n;x++)for(let y=b-n;y<=b+n;y++)for(const i of G.get(x+','+y)||[]){const q=dist(p,N[i]);if(q<=r)o.push([q,i])}return o.sort((x,y)=>x[0]-y[0])};
- for(const s of d.pistes){ // lange Stücke teilen, damit Anschlüsse gefunden werden
-  const n=[];s.p.forEach((q,i)=>{if(i){const o=s.p[i-1],m=Math.ceil(dist(o,q)/40);for(let k=1;k<m;k++)n.push(node([o[0]+(q[0]-o[0])*k/m,o[1]+(q[1]-o[1])*k/m]))}n.push(node(q))});s.n=n;
-  for(let i=1;i<n.length;i++){const L=dist(N[n[i-1]],N[n[i]]);E[n[i-1]].push({to:n[i],s,L,k:'p'});if(s.con)E[n[i]].push({to:n[i-1],s,L,k:'p'})}}
- for(const l of d.lifts){l.a=node(l.p[0]);l.b=node(l.p.at(-1));E[l.a].push({to:l.b,s:l,L:l.len,k:'l'});if(/gondola|cable_car|mixed/.test(l.kind))E[l.b].push({to:l.a,s:l,L:l.len,k:'d'})}
- const walk=(i,r,c)=>{const seen=new Set();let n=0;for(const[q,j]of near(N[i],r)){if(j==i||n>=c)continue;const o=E[j][0]?.s||j;if(seen.has(o))continue;seen.add(o);n++;E[i].push({to:j,L:q,k:'w'});E[j].push({to:i,L:q,k:'w'})}};
- for(const l of d.lifts){walk(l.a,180,8);walk(l.b,180,8)}
- for(const s of d.pistes){walk(s.n[0],45,4);walk(s.n.at(-1),70,5)}
- return{N,E,near}}
-function cost(e,o){if(e.k=='w')return e.L*1.5+5;if(e.k=='l')return e.L/5+240;if(e.k=='d')return e.L/5+1500;
- const d=e.s.d;let c=e.L/(e.s.con?3:9);if(d>o.lvl)c=c*12+400*(e.L/100);if(refs(e.s).some(r=>o.pref?.has(r)))c*=.5;return c}
-const real=e=>e.k=='w'?e.L+5:e.k=='p'?e.L/(e.s.con?3:8):e.L/5+240;
-const refs=s=>s.ref.toLowerCase().split(/\s*[,;]\s*/);
-function find(g,from,goal,o){goal=[].concat(goal);const st=g.near(from,250).slice(0,25);if(!st.length)return null;const D=new Map(),B=new Map(),h=new Heap();
- for(const[q,i]of st){const c=q*q/8;D.set(i,c);h.push(c,i)}
- while(h.a.length){const[c,i]=h.pop();if(c>D.get(i))continue;if(goal.includes(i)){const p=[];let n=i;while(B.has(n)){const[m,e]=B.get(n);p.unshift({from:m,...e});n=m}return{edges:p,start:n,time:p.reduce((s,e)=>s+real(e),0)}}
-  for(const e of g.E[i]){const n=c+cost(e,o);if(n<(D.get(e.to)??1e18)){D.set(e.to,n);B.set(e.to,[i,e]);h.push(n,e.to)}}}
- return null}
-const label=s=>s.ref&&s.name&&norm(s.ref)!=norm(s.name)?`${s.ref} ${s.name}`:s.ref||s.name||'Verbindung';
-const bear=(a,b)=>(Math.atan2(b[0]-a[0],a[1]-b[1])*180/Math.PI+360)%360;
-function legs(g,r){const o=[];for(const e of r.edges){const l=o.at(-1),nn=e.k=='p'&&!e.s.ref&&!e.s.name,id=e.k=='w'?'w':nn?'p?':e.k+(e.s.ref||e.s.name||e.s.id);
-  if(l&&l.id=='p?'&&e.k=='p'&&!nn){l.id=id;l.s=e.s}
-  if(l&&e.k!='l'&&(l.id==id||l.k=='p'&&(nn||e.k=='p'&&l.s.ref&&refs(e.s).includes(l.s.ref.toLowerCase())))){l.L+=e.L;l.pts.push(g.N[e.to])}else o.push({id,k:e.k,s:e.s,L:e.L,pts:[g.N[e.from],g.N[e.to]]})}
- const q=o.filter(l=>l.k!='w'||l.L>25);
- q.forEach((l,i)=>{const v=q[i-1];l.turn='';if(v&&v.k=='p'&&l.k=='p'){const at=(p,m)=>{let i=0;while(i<p.length-1&&dist(p[0],p[i])<m)i++;return p[i]};const a=bear(at([...v.pts].reverse(),50),v.pts.at(-1)),b=bear(l.pts[0],at(l.pts,50)),d=(b-a+540)%360-180;l.turn=d>25?'rechts ':d<-25?'links ':''}});
- return q}
-const km=m=>m<1000?Math.round(m/10)*10+' m':(m/1000).toFixed(1).replace('.',',')+' km';
-const say=l=>l.k=='w'?`${km(l.L)} zum Anschluss`:l.k=='l'?`Mit ${label(l.s)} hochfahren`:l.k=='d'?`Mit ${label(l.s)} hinunterfahren`:!l.s.ref&&!l.s.name?`Verbindungspiste, ${km(l.L)}`:`${l.turn?l.turn[0].toUpperCase()+l.turn.slice(1)+'auf':''}${l.turn?' ':''}Piste ${label(l.s)}, ${km(l.L)}`;
-// Liftnummer aus dem Plan -> OSM-Lift
-function match(lifts,ref,pos){const near=a=>a.sort((x,y)=>pos?dist(pos,x.p[0])-dist(pos,y.p[0]):y.len-x.len)[0];
- let a=lifts.filter(l=>norm(l.ref)==norm(ref)||new RegExp('^'+ref+'\\b','i').test(l.name));if(a.length)return near(a);
- const sec=/ II$/.test(LIFTS[ref]?.[0]||'');const base=(LIFTS[ref]?.[0]||'').replace(/ II$/,'');
- for(const n of[base,...(ALIAS[ref]||[])]){if(!n)continue;a=lifts.filter(l=>norm(l.name).startsWith(norm(n)));
-  if(a.length){const two=a.filter(l=>/(\bII|\b2)\b/.test(l.name)),one=a.filter(l=>!two.includes(l));if(sec)return near(two.length?two:one);return near(one.length?one:a)}}
- return null}
-if(typeof module!='undefined')module.exports={parse,build,find,legs,say,match,xy};
-</script>
-<script>
-'use strict';
-const $=i=>document.getElementById(i),BOX='47.30,12.48,47.50,12.84';
-const Q=`[out:json][timeout:120];(way["piste:type"~"^(downhill|connection)$"](${BOX});relation["piste:type"="downhill"](${BOX});way["aerialway"~"^(cable_car|gondola|mixed_lift|chair_lift|drag_lift|t-bar|j-bar|platter)$"](${BOX}););out tags geom;`;
-const API=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter'];
-const get=(k,d)=>{try{return JSON.parse(localStorage.getItem('nv_'+k))??d}catch{return d}},set=(k,v)=>{try{localStorage.setItem('nv_'+k,JSON.stringify(v))}catch{}};
-let D,G,pos=null,test=false,head=null,spd=0,follow=true,route=null,L=[],free=null,home=false,been=false,lastFind=0,wl;
-let st=get('st',{p:'leo',i:0,lvl:2}),T=get('track',{day:'',m:0,v:0,max:0,up:0,runs:0});
-const today=()=>new Date().toLocaleDateString('sv');const zeroT=()=>({day:today(),m:0,v:0,max:0,up:0,runs:0});
-const hist=get('hist',{});if(T.day!=today()){if(T.day&&T.m){hist[T.day]=T;set('hist',hist)}T=zeroT()}
-let trk=[],trkDay=today(),shown=null,showDay=null,rate=get('rate',{}),ride=get('ride',{}),car=get('car',null),PI=new Map(),cur=null,curM=0,ask=null;
-const db=()=>new Promise((y,n)=>{const r=indexedDB.open('skinavi',1);r.onupgradeneeded=()=>r.result.createObjectStore('o');r.onsuccess=()=>y(r.result);r.onerror=()=>n(r.error)});
-const idb=async(m,...a)=>{const d=await db();return new Promise((y,n)=>{const r=d.transaction('o','readwrite').objectStore('o')[m](...a);r.onsuccess=()=>y(r.result);r.onerror=()=>n(r.error)})};
-async function load(force){let j=force?null:await idb('get','osm').catch(()=>null);
- if(!j){$('dl').textContent='Lade Lifte und Pisten. Das kann eine Minute dauern.';let err;
-  for(const u of API){try{const r=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(Q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});if(!r.ok)throw Error('Server antwortet mit '+r.status);const n=await r.json();if(!n.elements?.length||n.remark)throw Error('Keine vollständigen Daten');j=n;break}catch(e){err=e}}
-  if(!j)throw err;await idb('put',j,'osm').catch(()=>{})}
- D=parse(j);G=build(D);PI=new Map();for(const s of D.pistes){const k=pkey(s);if(!k)continue;const o=PI.get(k);if(o)o.len+=plen(s.p);else PI.set(k,{k,ref:s.ref,name:s.name,d:s.d,z:k.endsWith('Z'),len:plen(s.p)})}const refs=[...new Set(Object.values(PROG).flatMap(p=>p.slice(1).flatMap(s=>s.split('|')[0].split('+'))))],miss=refs.filter(r=>!match(D.lifts,r));
- $('dl').textContent=`${D.lifts.length} Lifte und ${D.pistes.length} Pistenabschnitte geladen. ${refs.length-miss.length} von ${refs.length} Liften aus eurem Plan erkannt.${miss.length?' Nicht gefunden: '+miss.map(r=>r+' '+LIFTS[r][0]).join(', ')+'.':''}`;fit();draw()}
-// gleiche Nummern gibt es im Skicircus und auf der Schmittenhöhe: Z trennt sie
-const pkey=s=>{if(!s.ref&&!s.name)return null;const p=s.p[0],z=p[0]>3000&&p[1]>4400;return norm(s.ref.split(/[,;]/)[0]||s.name)+(z?'Z':'')};
-const pname=o=>'Piste '+label(o)+(o.z?' (Schmitten)':'');
-const carLift=()=>car&&D.lifts.map(l=>[dist(car,l.p[0]),l]).sort((a,b)=>a[0]-b[0])[0];
-const step=()=>{const s=PROG[st.p][st.i+1];if(!s)return null;const[l,p]=s.split('|'),r=l.split('+');return{refs:r,pref:p.toLowerCase().split(',')}};
-function target(){if(!D)return null;if(home){const c=carLift();if(c&&c[0]<900)return{lift:c[1],top:c[1],name:'Auto bei '+label(c[1]),ref:c[1].ref};const l=match(D.lifts,'I1');return l&&{lift:l,top:l,name:'Vorderglemm (Skibus)',ref:'I1'}}
- if(free)return{lift:free,top:free,name:label(free),ref:free.ref};const s=step();if(!s)return null;const a=match(D.lifts,s.refs[0],s.refs.length==1?null:undefined);if(!a)return{name:s.refs[0]+' '+LIFTS[s.refs[0]][0],ref:s.refs[0]};return{lift:a,top:s.refs[1]&&match(D.lifts,s.refs[1])||a,two:s.refs[1]&&match(D.lifts,s.refs[1]),name:s.refs[0]+' '+LIFTS[s.refs[0]][0],ref:s.refs[0]}}
-const mins=h=>{const[a,b]=h.split(':');return a*60+ +b},clock=s=>{const d=new Date(Date.now()+s*1000);return d.toTimeString().slice(0,5)};
-function onSeg(p,w){let b=1e9;for(let i=1;i<w.length;i++){const a=w[i-1],c=w[i],x=c[0]-a[0],y=c[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*x+(p[1]-a[1])*y)/(x*x+y*y||1)));b=Math.min(b,Math.hypot(p[0]-a[0]-t*x,p[1]-a[1]-t*y))}return b}
-let where={};
-function locate(){let b=[1e9],l=[1e9];for(const s of D.pistes){const q=onSeg(pos,s.p);if(q<b[0])b=[q,s]}for(const s of D.lifts){const q=onSeg(pos,s.p);if(q<l[0])l=[q,s]}where={p:b,l};
- $('here').textContent=b[0]<40?(b[1].ref||b[1].name?'Piste '+label(b[1]):'Verbindungspiste'):l[0]<40?'Lift '+label(l[1]):b[0]<1500?`Nächste Piste: ${label(b[1])}, ${km(b[0])}`:`${km(b[0])} vom Skigebiet entfernt`}
-const late=(n,h,m)=>m>=mins(h)?`${n} hat seit ${h} geschlossen.`:`${n} schließt um ${h}, das wird knapp.`;
-function update(force){if(!D||!pos)return;locate();const t=target();
- if(!t){$('next').textContent='Runde geschafft';$('sub').textContent='Wähle unter Ziel, wie es weitergeht.';route=null;L=[];return draw()}
- if(!t.lift){$('next').textContent=t.name;$('sub').textContent='Dieser Lift fehlt in den Kartendaten. Such ihn unter Ziel oder tippe auf „Lift weiter“.';route=null;L=[];return draw()}
- const da=Math.min(dist(pos,t.lift.p[0]),t.two?dist(pos,t.two.p[0]):1e9),dt=dist(pos,t.top.p.at(-1));
- if(da<90)been=true;const riding=been&&da>=90&&where.l?.[0]<45&&!home;if(been&&dt<130&&dt<da&&!home&&!free){been=false;st.i++;set('st',st);return update(true)}
- const n=Date.now();if(force||n-lastFind>8000){lastFind=n;const pv=PROG[st.p][st.i];route=find(G,pos,t.two?[t.lift.a,t.two.a]:t.lift.a,{lvl:st.lvl,pref:new Set(!home&&!free&&st.i?pv.split('|')[1].toLowerCase().split(',').filter(Boolean):home?['2','2a']:[])});L=route?legs(G,route):[]}
- if(riding){$('next').textContent='Im Lift: '+t.name;const s=!free&&PROG[st.p][st.i+1]?.split('|')[1];$('sub').textContent=s?'Oben weiter auf Piste '+s.replace(/,/g,', '):'Oben geht es weiter.';route=null;L=[]}
- else if(da<90){$('next').textContent=home?(car?'Zurück am Auto':'Am Skibus'):'Einsteigen: '+t.name;$('sub').textContent=home?(car?'Gute Heimfahrt.':'Die Haltestelle ist an der Schönleitenbahn.'):'Oben geht es automatisch weiter.'}
- else if(L.length){$('next').textContent=say(L[0]);$('sub').textContent=(L[1]?'Danach: '+say(L[1])+'. ':'')+`Ziel ${t.name}, etwa ${clock(route.time)} Uhr`}
- else{$('next').textContent=t.name;$('sub').textContent=`Luftlinie ${km(da)}. Kein Pistenweg gefunden, folge den Schildern.`}
- const now=new Date(),m=now.getHours()*60+now.getMinutes(),arr=m+(route?route.time/60:da/300),w=[];
- for(const l of route?.edges.filter(e=>e.k=='l')||[]){const h=LIFTS[l.s.ref];if(h&&m>720&&arr>mins(h[2])-10)w.push(late(label(l.s),h[2],m))}
- const h=LIFTS[t.ref];if(h&&!home&&m>720&&arr>mins(h[2])-10)w.push(late(t.name,h[2],m));
- if(home&&!car&&m>840&&arr>1005)w.push('Letzter Skibus nach Viehhofen gegen 16:50 Uhr.');if(!home&&m>=885&&m<1020)w.push('Zeit für den Heimweg: tippe auf Heim.');
- if(L.some(l=>l.k=='p'&&l.s.d>st.lvl))w.push('Der Weg enthält eine schwerere Piste als eingestellt.');$('warn').textContent=[...new Set(w)].slice(0,2).join(' ');
- arrow();draw()}
-function ahead(){const t=target();if(!t?.lift)return null;const p=route?[G.N[route.start],...route.edges.map(e=>G.N[e.to])]:[];if(!p.length)return t.lift.p[0];let b=0,m=1e9;p.slice(0,60).forEach((q,i)=>{const x=dist(pos,q);if(x<m){m=x;b=i}});while(b<p.length-1&&dist(pos,p[b])<60)b++;return p[b]}
-function arrow(){if(!pos)return;const a=ahead();if(!a)return;$('ar').setAttribute('transform',`rotate(${bear(pos,a)-(head??0)} 50 50)`)}
-let old;
-function log(p,alt,t){if(trkDay!=today()){idb('put',trk,'trk-'+trkDay).catch(()=>{});trk=[];trkDay=today();hist[T.day]=T;set('hist',hist);T=zeroT()}
- trk.push([Math.round(p[0]),Math.round(p[1]),alt==null?null:Math.round(alt),Math.round(t/1000),where.l?.[0]<35&&where.p?.[0]>20?1:0]);if(trk.length%8==0)idb('put',trk,'trk-'+trkDay).catch(()=>{})}
-function ridden(d,rising){const[q,s]=where.p||[1e9],k=!rising&&q<30&&!(where.l[0]<q)?pkey(s):null;
- if(!k){if(rising||where.l?.[0]<25){cur=null;curM=0}return}
- if(k!=cur){cur=k;curM=0}curM+=d;const o=PI.get(k);if(!curM||curM-d>=Math.min(150,o.len*.4)||curM<Math.min(150,o.len*.4))return;
- const r=ride[k]??={n:0};r.n++;r.last=Date.now();set('ride',ride);if(!rate[k])ask=k}
-const stars=(k,cb)=>{const d=document.createElement('div');d.className='stars';for(let i=1;i<6;i++){const b=document.createElement('button');b.textContent='★';b.className=(rate[k]||0)>=i?'f':'';b.setAttribute('aria-label',i+' von 5 Sternen');b.onclick=()=>{if(rate[k]==i)delete rate[k];else rate[k]=i;set('rate',rate);cb()};d.append(b)}return d};
-function asker(){const e=$('rate');if(!ask||!PI.has(ask)||spd>2.5&&where.l?.[0]>35){e.hidden=true;return}if(!e.hidden&&e.dataset.k==ask)return;e.dataset.k=ask;e.hidden=false;
- const r=document.createElement('div');r.style.cssText='display:flex;justify-content:space-between;align-items:center';r.append(stars(ask,()=>{ask=null;e.hidden=true}));const x=document.createElement('button');x.textContent='Später';x.onclick=()=>{ask=null;e.hidden=true};r.append(x);e.replaceChildren('Wie war '+pname(PI.get(ask))+'?',r)}
-function fix(la,lo,alt,s,hd,acc){const p=xy(la,lo),t=Date.now();if(acc>80)return;spd=s??(old?dist(p,old.p)/((t-old.t)/1000||1):0);if(hd!=null&&!isNaN(hd)&&spd>1.5)head=hd;
- if(old&&!test){const d=dist(p,old.p);if(d>acc*.5&&d<500&&t-old.t<60000){const up=where.l?.[0]<35&&where.p?.[0]>20;const rising=up||alt!=null&&old.alt!=null&&alt>old.alt+8;if(!up)T.m+=d;ridden(d,rising);log(p,alt,t);if(spd<42)T.max=Math.max(T.max,spd*3.6);
-   if(alt!=null&&old.alt!=null){if(alt<old.alt-8){T.v+=old.alt-alt;if(T.up>60){T.runs++}T.up=0;old.alt=alt}else if(alt>old.alt+8){T.up+=alt-old.alt;old.alt=alt}}set('track',T);old={p,t,alt:old.alt??alt}}else if(d>=500||t-old.t>=60000)old={p,t,alt}}else old={p,t,alt};
- pos=p;if(follow){view.x=p[0];view.y=p[1]}update();asker()}
-// Karte
-const cv=$('cv'),cx=cv.getContext('2d');let view={x:0,y:0,s:.05};
-const scr=p=>[(p[0]-view.x)*view.s+cv.clientWidth/2,(p[1]-view.y)*view.s+cv.clientHeight/2];
-function fit(){view.x=0;view.y=0;view.s=cv.clientWidth/20000}
-function line(p,c,w,dash){cx.beginPath();p.forEach((q,i)=>{const s=scr(q);i?cx.lineTo(...s):cx.moveTo(...s)});cx.strokeStyle=c;cx.lineWidth=w;cx.setLineDash(dash||[]);cx.stroke()}
-let raf;const draw=()=>{raf??=requestAnimationFrame(()=>{raf=null;paint()})};
-function paint(){const w=cv.clientWidth,h=cv.clientHeight,r=devicePixelRatio||1;if(cv.width!=w*r||cv.height!=h*r){cv.width=w*r;cv.height=h*r}cx.setTransform(r,0,0,r,0,0);cx.clearRect(0,0,w,h);if(!D)return;cx.lineJoin=cx.lineCap='round';
- const z=Math.max(1.5,Math.min(5,view.s*22)),C=['','#0a64b4','#d5162d','#17120f','#d97706'];
- for(const a of D.areas){cx.beginPath();a.p.forEach((q,i)=>{const s=scr(q);i?cx.lineTo(...s):cx.moveTo(...s)});cx.fillStyle=C[a.d]+'30';cx.fill()}
- if(route){line([G.N[route.start],...route.edges.map(e=>G.N[e.to])],'#ffc400',z+9)}
- for(const s of D.pistes)line(s.p,C[s.d],z,s.con?[4,5]:null);
- const tr=shown||trk;for(let i=1,a=0;i<=tr.length;i++)if(i==tr.length||tr[i][4]!=tr[a][4]||tr[i][3]-tr[i-1][3]>120){if(i-a>1)line(tr.slice(a,i+(i<tr.length&&tr[i][3]-tr[i-1][3]<=120?1:0)),tr[a][4]?'#a77bd0':'#7b1fa2',z*.55+1.5);a=i}
- if(car){const s=scr(car);cx.setLineDash([]);cx.fillStyle='#1b7a3d';cx.beginPath();cx.roundRect(s[0]-11,s[1]-11,22,22,5);cx.fill();cx.fillStyle='#fff';cx.font='700 15px system-ui';cx.textAlign='center';cx.textBaseline='middle';cx.fillText('P',...s)}
- for(const l of D.lifts){line(l.p,'#5d5358',z*.7,[8,4]);if(view.s>.02)for(const q of[l.p[0],l.p.at(-1)]){const s=scr(q);cx.fillStyle='#5d5358';cx.fillRect(s[0]-3,s[1]-3,6,6)}}
- cx.setLineDash([]);cx.font='600 13px system-ui';cx.textAlign='center';cx.textBaseline='middle';const used=[];
- const tag=(p,t,c)=>{const s=scr(p);if(!t||s[0]<0||s[1]<0||s[0]>w||s[1]>h)return;const b=cx.measureText(t).width/2+6;if(used.some(u=>Math.abs(u[0]-s[0])<u[2]+b&&Math.abs(u[1]-s[1])<22))return;used.push([s[0],s[1],b]);cx.fillStyle=c;cx.beginPath();cx.roundRect(s[0]-b,s[1]-10,2*b,20,8);cx.fill();cx.fillStyle='#fff';cx.fillText(t,...s)};
- const t=target();if(t?.lift)tag(t.lift.p[0],home?'Skibus':'Ziel '+(t.ref||''),'#7a0c1c');
- if(view.s>.045){for(const l of D.lifts)tag(l.p[0],view.s>.12?label(l):l.ref,'#5d5358');for(const s of D.pistes)tag(s.p[s.p.length>>1],s.ref,C[s.d])}
- if(pos){const s=scr(pos);if(head!=null){cx.save();cx.translate(...s);cx.rotate(head*Math.PI/180);cx.fillStyle='#0a64b466';cx.beginPath();cx.moveTo(0,-34);cx.lineTo(15,0);cx.lineTo(-15,0);cx.fill();cx.restore()}cx.beginPath();cx.arc(...s,10,0,7);cx.fillStyle='#fff';cx.fill();cx.beginPath();cx.arc(...s,7,0,7);cx.fillStyle='#0a64b4';cx.fill()}}
-const pt=new Map();let moved=0;
-cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);if(!pt.size)moved=0;pt.set(e.pointerId,[e.offsetX,e.offsetY])};
-cv.onpointermove=e=>{const o=pt.get(e.pointerId);if(!o)return;const n=[e.offsetX,e.offsetY],v=[...pt.entries()].find(x=>x[0]!=e.pointerId)?.[1];moved+=dist(o,n);
- if(v){const f=dist(n,v)/(dist(o,v)||1);view.s=Math.max(.008,Math.min(2,view.s*f))}else if(moved>6){view.x-=(n[0]-o[0])/view.s;view.y-=(n[1]-o[1])/view.s;if(!test)setF(false)}pt.set(e.pointerId,n);draw()};
-cv.onpointerup=cv.onpointercancel=e=>{const o=pt.get(e.pointerId);pt.delete(e.pointerId);if(test&&o&&e.type=='pointerup'&&moved<=6&&!pt.size){pos=[(o[0]-cv.clientWidth/2)/view.s+view.x,(o[1]-cv.clientHeight/2)/view.s+view.y];update(true)}};
-cv.onwheel=e=>{e.preventDefault();view.s=Math.max(.008,Math.min(2,view.s*Math.exp(-e.deltaY*.0015)));draw()};
-const setF=f=>{follow=f;$('fol').className=f?'on':'';if(f&&pos){view.x=pos[0];view.y=pos[1];view.s=Math.max(view.s,.15);draw()}};$('fol').onclick=()=>setF(true);
-// Sensoren
-async function compass(){try{if(typeof DeviceOrientationEvent!='undefined'&&DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission()}catch{}
- const f=e=>{const h=e.webkitCompassHeading??(e.absolute&&e.alpha!=null?360-e.alpha:null);if(h==null||spd>1.5)return;head=(h+(screen.orientation?.angle||0))%360;arrow();draw()};
- addEventListener('ondeviceorientationabsolute'in window?'deviceorientationabsolute':'deviceorientation',f)}
-async function awake(){try{wl=await navigator.wakeLock?.request('screen')}catch{}}document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!test&&old)awake()});
-const ERR={1:'Standort ist nicht erlaubt. Erlaube ihn in den Browser-Einstellungen für diese Seite.',2:'Gerade kein GPS-Signal.',3:'GPS braucht noch einen Moment.'};
-async function begin(t){test=t;const b=[$('start'),$('test')];b.forEach(x=>x.disabled=true);const c=t?null:compass();try{if(!D)await load();await c;$('dStart').close();
-  if(t){$('next').textContent='Testmodus';$('sub').textContent='Tippe auf die Karte, um deinen Standort zu setzen.';$('fol').hidden=true;follow=false}
-  else{awake();view.s=.15;$('sub').textContent='Suche GPS';navigator.geolocation.watchPosition(g=>{const c=g.coords;fix(c.latitude,c.longitude,c.altitude,c.speed,c.heading,c.accuracy)},e=>{$('sub').textContent=ERR[e.code]},{enableHighAccuracy:true,maximumAge:2000,timeout:20000})}}
- catch(e){$('dl').textContent='Laden fehlgeschlagen: '+e.message+'. Prüfe das Netz und versuche es noch einmal.'}b.forEach(x=>x.disabled=false)}
-$('start').onclick=()=>begin(false);$('test').onclick=()=>begin(true);
-// Dialoge
-document.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
-$('prog').innerHTML=Object.entries(PROG).map(([k,p])=>`<option value="${k}">${p[0]}</option>`).join('');$('prog').value=st.p;$('lvl').value=st.lvl;
-const go=()=>{been=false;set('st',st);$('bHome').className=home?'on':'';update(true);draw();if(pos==null)$('sub').textContent=test?'Tippe auf die Karte, um deinen Standort zu setzen.':'Suche GPS'};
-$('prog').onchange=e=>{st.p=e.target.value;st.i=0;free=null;home=false;go()};$('lvl').onchange=e=>{st.lvl=+e.target.value;go()};
-$('prev').onclick=()=>{st.i=Math.max(0,st.i-1);free=null;home=false;go()};$('nxt').onclick=()=>{st.i=Math.min(PROG[st.p].length-1,st.i+1);free=null;home=false;go()};
-$('bRoute').onclick=()=>{showCar();$('q').value='';$('res').replaceChildren();$('dRoute').showModal()};
-$('q').oninput=()=>{const q=norm($('q').value);$('res').replaceChildren(...(q&&D?D.lifts.filter(l=>norm(l.ref+l.name).includes(q)).slice(0,8):[]).map(l=>{const b=document.createElement('button');b.textContent=label(l);b.onclick=()=>{free=l;home=false;$('dRoute').close();go()};return b}))};
-$('bHome').onclick=()=>{home=!home;free=null;go()};
-$('bSteps').onclick=()=>{$('steps').replaceChildren(...(L.length?L.map(say):['Noch kein Weg berechnet.']).map(t=>{const l=document.createElement('li');l.textContent=t;return l}));$('dSteps').showModal()};
-const showCar=()=>$('carT').textContent=car&&D?'Parkplatz gespeichert, Heim führt dorthin. Nochmal tippen am neuen Parkplatz.':'Ohne Parkplatz führt Heim zum Skibus in Vorderglemm.';
-$('car').onclick=()=>{if(!pos){$('carT').textContent='Dafür brauche ich erst deinen Standort.';return}car=[...pos];set('car',car);showCar();draw()};
-function plist(){const m=$('sort').value,a=[...PI.values()].filter(o=>m=='all'||(m=='open'?ride[o.k]&&!rate[o.k]:m=='last'?ride[o.k]:rate[o.k]));
- const num=(x,y)=>(x.z-y.z)||label(x).localeCompare(label(y),'de',{numeric:true});
- a.sort((x,y)=>m=='best'?rate[y.k]-rate[x.k]||(ride[y.k]?.n||0)-(ride[x.k]?.n||0)||num(x,y):m=='last'?ride[y.k].last-ride[x.k].last:num(x,y));
- $('plist').replaceChildren(...(a.length?a.map(o=>{const r=document.createElement('div');r.className='row';const b=document.createElement('b'),i=document.createElement('span'),s=document.createElement('small');i.className='dot';i.style.background=['','#0a64b4','#d5162d','#17120f','#d97706'][o.d];b.append(i,pname(o));const n=ride[o.k]?.n;s.textContent=n?`${n}-mal gefahren, zuletzt ${new Date(ride[o.k].last).toLocaleDateString('de')}`:'Noch nicht gefahren';r.append(b,s,stars(o.k,plist));return r}):[Object.assign(document.createElement('p'),{textContent:m=='best'?'Noch nichts bewertet. Nach jeder Abfahrt fragt die App nach Sternen.':'Hier ist noch nichts.'})]));return a}
-$('sort').onchange=plist;$('bPist').onclick=()=>{plist();$('dPist').showModal()};
-$('share').onclick=async()=>{$('sort').value='best';const a=plist();const t='Meine besten Pisten\n'+a.map((o,i)=>`${i+1}. ${pname(o)}: ${rate[o.k]} von 5`).join('\n');try{if(navigator.share)await navigator.share({text:t});else{await navigator.clipboard.writeText(t);$('share').textContent='Kopiert'}}catch{}};
-function stat(){const d=$('dsel').value,t=d==today()?T:hist[d]||zeroT();$('stats').innerHTML=[[km(t.m),'Abfahrt'],[Math.round(t.v)+' m','Höhenmeter bergab'],[Math.round(t.max)+' km/h','Höchsttempo'],[t.runs,'Abfahrten nach Lift']].map(s=>`<div><b>${s[0]}</b>${s[1]}</div>`).join('')}
-async function pick(){const d=$('dsel').value;stat();showDay=d;shown=d==today()?null:await idb('get','trk-'+d).catch(()=>null)||[];draw()}
-$('dsel').onchange=pick;$('bStat').onclick=()=>{const v=showDay||today();$('dsel').innerHTML=[...new Set([today(),...Object.keys(hist)])].sort().reverse().map(d=>`<option value="${d}">${d==today()?'Heute':d.split('-').reverse().join('.')}</option>`).join('');$('dsel').value=v;stat();$('dStat').showModal()};
-$('gpx').onclick=()=>{const a=shown||trk,la=y=>(LAT0-y/KY).toFixed(6),lo=x=>(LON0+x/KX).toFixed(6);if(!a.length)return;const x='<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Skinavi" xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>'+a.map(p=>`<trkpt lat="${la(p[1])}" lon="${lo(p[0])}">${p[2]==null?'':`<ele>${p[2]}</ele>`}<time>${new Date(p[3]*1000).toISOString()}</time></trkpt>`).join('')+'</trkseg></trk></gpx>';const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([x],{type:'application/gpx+xml'}));l.download=`skitag-${$('dsel').value}.gpx`;l.click()};
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&trk.length)idb('put',trk,'trk-'+trkDay).catch(()=>{})});
-idb('get','trk-'+today()).then(t=>{if(t)trk=[...t,...trk]}).catch(()=>{});
-$('reload').onclick=async()=>{$('dRoute').close();$('dStart').showModal();try{await load(true)}catch(e){$('dl').textContent='Laden fehlgeschlagen: '+e.message}};
-addEventListener('resize',draw);if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-$('dStart').showModal();idb('get','osm').then(j=>{if(j)load()}).catch(()=>{});
-</script>
-</body></html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' https: data: blob:; connect-src 'self' https://cdn.jsdelivr.net https://winter.intermaps.com https://api.open-meteo.com https://static.at-05.lawinen-warnung.eu https://static.avalanche.report https://mapsneu.wien.gv.at https://s3.amazonaws.com; worker-src blob: 'self'; child-src blob:; object-src 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="format-detection" content="telephone=no">
+<title>Skinavi Saalbach</title>
+<meta name="description" content="Pisten-Navi für den Skicircus Saalbach Hinterglemm Leogang Fieberbrunn">
+<meta name="theme-color" content="#0b5d43">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Skinavi">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css" integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="anonymous">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="karte" aria-label="Karte"></div>
+<div id="oben">
+  <section id="navi" hidden aria-live="off"></section>
+  <div id="suche"></div>
+</div>
+<div id="knoepfe"></div>
+<div id="unten"><section id="karteikarte"></section></div>
+<main id="seite" hidden></main>
+<div id="blatt" hidden><div class="dunkel"></div><section role="dialog" aria-modal="true"><button class="griff" aria-label="Schließen"></button><div class="inhalt"></div></section></div>
+<nav id="tabs"></nav>
+<div id="spar" hidden></div>
+<div id="toast" role="status"></div>
+<div id="start"><img src="icon.svg" alt="" width="92" height="92" style="border-radius:22px"><b>Skinavi</b><span>Karte wird geladen</span></div>
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.js" integrity="sha384-nXMl9YiLoSG5KBPTFgvxVuIqQQcqIvo0bFrvoEaGJC6r7IibIzF1S36Zbf/sKBtL" crossorigin="anonymous"></script>
+<script src="js/core.js"></script>
+<script src="js/data.js"></script>
+<script src="js/nav.js"></script>
+<script src="js/plan.js"></script>
+<script src="js/live.js"></script>
+<script src="js/map.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/app.js"></script>
+<script src="js/pages.js"></script>
+</body>
+</html>
