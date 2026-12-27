@@ -92,22 +92,24 @@ function build(d){const N=[],E=[],K=new Map(),G=new Map(),S=100;
  for(const s of d.pistes){walk(s.n[0],45,4);walk(s.n.at(-1),70,5)}
  return{N,E,near}}
 function cost(e,o){if(e.k=='w')return e.L*1.5+5;if(e.k=='l')return e.L/5+240;if(e.k=='d')return e.L/5+1500;
- const d=e.s.d;let c=e.L/(e.s.con?3:9);if(d>o.lvl)c=c*12+400*(e.L/100);if(o.pref?.has(e.s.ref.toLowerCase()))c*=.5;return c}
+ const d=e.s.d;let c=e.L/(e.s.con?3:9);if(d>o.lvl)c=c*12+400*(e.L/100);if(refs(e.s).some(r=>o.pref?.has(r)))c*=.5;return c}
 const real=e=>e.k=='w'?e.L+5:e.k=='p'?e.L/(e.s.con?3:8):e.L/5+240;
-function find(g,from,goal,o){const st=g.near(from,250).slice(0,25);if(!st.length)return null;const D=new Map(),B=new Map(),h=new Heap();
+const refs=s=>s.ref.toLowerCase().split(/\s*[,;]\s*/);
+function find(g,from,goal,o){goal=[].concat(goal);const st=g.near(from,250).slice(0,25);if(!st.length)return null;const D=new Map(),B=new Map(),h=new Heap();
  for(const[q,i]of st){const c=q*q/8;D.set(i,c);h.push(c,i)}
- while(h.a.length){const[c,i]=h.pop();if(c>D.get(i))continue;if(i==goal){const p=[];let n=i;while(B.has(n)){const[m,e]=B.get(n);p.unshift({from:m,...e});n=m}return{edges:p,start:n,time:p.reduce((s,e)=>s+real(e),0)}}
+ while(h.a.length){const[c,i]=h.pop();if(c>D.get(i))continue;if(goal.includes(i)){const p=[];let n=i;while(B.has(n)){const[m,e]=B.get(n);p.unshift({from:m,...e});n=m}return{edges:p,start:n,time:p.reduce((s,e)=>s+real(e),0)}}
   for(const e of g.E[i]){const n=c+cost(e,o);if(n<(D.get(e.to)??1e18)){D.set(e.to,n);B.set(e.to,[i,e]);h.push(n,e.to)}}}
  return null}
-const label=s=>s.ref&&s.name&&norm(s.ref)!=norm(s.name)?`${s.ref} ${s.name}`:s.ref||s.name||'ohne Nummer';
+const label=s=>s.ref&&s.name&&norm(s.ref)!=norm(s.name)?`${s.ref} ${s.name}`:s.ref||s.name||'Verbindung';
 const bear=(a,b)=>(Math.atan2(b[0]-a[0],a[1]-b[1])*180/Math.PI+360)%360;
-function legs(g,r){const o=[];for(const e of r.edges){const l=o.at(-1),id=e.k=='w'?'w':e.k+(e.s.ref||e.s.id);
-  if(l&&l.id==id&&e.k!='l'){l.L+=e.L;l.pts.push(g.N[e.to])}else o.push({id,k:e.k,s:e.s,L:e.L,pts:[g.N[e.from],g.N[e.to]]})}
+function legs(g,r){const o=[];for(const e of r.edges){const l=o.at(-1),nn=e.k=='p'&&!e.s.ref&&!e.s.name,id=e.k=='w'?'w':nn?'p?':e.k+(e.s.ref||e.s.name||e.s.id);
+  if(l&&l.id=='p?'&&e.k=='p'&&!nn){l.id=id;l.s=e.s}
+  if(l&&e.k!='l'&&(l.id==id||l.k=='p'&&(nn||e.k=='p'&&l.s.ref&&refs(e.s).includes(l.s.ref.toLowerCase())))){l.L+=e.L;l.pts.push(g.N[e.to])}else o.push({id,k:e.k,s:e.s,L:e.L,pts:[g.N[e.from],g.N[e.to]]})}
  const q=o.filter(l=>l.k!='w'||l.L>25);
  q.forEach((l,i)=>{const v=q[i-1];l.turn='';if(v&&v.k=='p'&&l.k=='p'){const at=(p,m)=>{let i=0;while(i<p.length-1&&dist(p[0],p[i])<m)i++;return p[i]};const a=bear(at([...v.pts].reverse(),50),v.pts.at(-1)),b=bear(l.pts[0],at(l.pts,50)),d=(b-a+540)%360-180;l.turn=d>25?'rechts ':d<-25?'links ':''}});
  return q}
 const km=m=>m<1000?Math.round(m/10)*10+' m':(m/1000).toFixed(1).replace('.',',')+' km';
-const say=l=>l.k=='w'?`${km(l.L)} zum Anschluss`:l.k=='l'?`Mit ${label(l.s)} hochfahren`:l.k=='d'?`Mit ${label(l.s)} hinunterfahren`:`${l.turn?l.turn[0].toUpperCase()+l.turn.slice(1)+'auf':''}${l.turn?' ':''}Piste ${label(l.s)}, ${km(l.L)}`;
+const say=l=>l.k=='w'?`${km(l.L)} zum Anschluss`:l.k=='l'?`Mit ${label(l.s)} hochfahren`:l.k=='d'?`Mit ${label(l.s)} hinunterfahren`:!l.s.ref&&!l.s.name?`Verbindungspiste, ${km(l.L)}`:`${l.turn?l.turn[0].toUpperCase()+l.turn.slice(1)+'auf':''}${l.turn?' ':''}Piste ${label(l.s)}, ${km(l.L)}`;
 // Liftnummer aus dem Plan -> OSM-Lift
 function match(lifts,ref,pos){const near=a=>a.sort((x,y)=>pos?dist(pos,x.p[0])-dist(pos,y.p[0]):y.len-x.len)[0];
  let a=lifts.filter(l=>norm(l.ref)==norm(ref)||new RegExp('^'+ref+'\\b','i').test(l.name));if(a.length)return near(a);
@@ -137,24 +139,24 @@ async function load(force){let j=force?null:await idb('get','osm').catch(()=>nul
  D=parse(j);G=build(D);PI=new Map();for(const s of D.pistes){const k=pkey(s);if(!k)continue;const o=PI.get(k);if(o)o.len+=plen(s.p);else PI.set(k,{k,ref:s.ref,name:s.name,d:s.d,z:k.endsWith('Z'),len:plen(s.p)})}const refs=[...new Set(Object.values(PROG).flatMap(p=>p.slice(1).flatMap(s=>s.split('|')[0].split('+'))))],miss=refs.filter(r=>!match(D.lifts,r));
  $('dl').textContent=`${D.lifts.length} Lifte und ${D.pistes.length} Pistenabschnitte geladen. ${refs.length-miss.length} von ${refs.length} Liften aus eurem Plan erkannt.${miss.length?' Nicht gefunden: '+miss.map(r=>r+' '+LIFTS[r][0]).join(', ')+'.':''}`;fit();draw()}
 // gleiche Nummern gibt es im Skicircus und auf der Schmittenhöhe: Z trennt sie
-const pkey=s=>{if(!s.ref&&!s.name)return null;const p=s.p[0],z=p[0]>3000&&p[1]>4400;return norm(s.ref||s.name)+(z?'Z':'')};
+const pkey=s=>{if(!s.ref&&!s.name)return null;const p=s.p[0],z=p[0]>3000&&p[1]>4400;return norm(s.ref.split(/[,;]/)[0]||s.name)+(z?'Z':'')};
 const pname=o=>'Piste '+label(o)+(o.z?' (Schmitten)':'');
 const carLift=()=>car&&D.lifts.map(l=>[dist(car,l.p[0]),l]).sort((a,b)=>a[0]-b[0])[0];
 const step=()=>{const s=PROG[st.p][st.i+1];if(!s)return null;const[l,p]=s.split('|'),r=l.split('+');return{refs:r,pref:p.toLowerCase().split(',')}};
 function target(){if(!D)return null;if(home){const c=carLift();if(c&&c[0]<900)return{lift:c[1],top:c[1],name:'Auto bei '+label(c[1]),ref:c[1].ref};const l=match(D.lifts,'I1');return l&&{lift:l,top:l,name:'Vorderglemm (Skibus)',ref:'I1'}}
- if(free)return{lift:free,top:free,name:label(free),ref:free.ref};const s=step();if(!s)return null;const a=match(D.lifts,s.refs[0],s.refs.length==1?null:undefined);if(!a)return{name:s.refs[0]+' '+LIFTS[s.refs[0]][0],ref:s.refs[0]};return{lift:a,top:s.refs[1]&&match(D.lifts,s.refs[1])||a,name:s.refs[0]+' '+LIFTS[s.refs[0]][0],ref:s.refs[0]}}
+ if(free)return{lift:free,top:free,name:label(free),ref:free.ref};const s=step();if(!s)return null;const a=match(D.lifts,s.refs[0],s.refs.length==1?null:undefined);if(!a)return{name:s.refs[0]+' '+LIFTS[s.refs[0]][0],ref:s.refs[0]};return{lift:a,top:s.refs[1]&&match(D.lifts,s.refs[1])||a,two:s.refs[1]&&match(D.lifts,s.refs[1]),name:s.refs[0]+' '+LIFTS[s.refs[0]][0],ref:s.refs[0]}}
 const mins=h=>{const[a,b]=h.split(':');return a*60+ +b},clock=s=>{const d=new Date(Date.now()+s*1000);return d.toTimeString().slice(0,5)};
 function onSeg(p,w){let b=1e9;for(let i=1;i<w.length;i++){const a=w[i-1],c=w[i],x=c[0]-a[0],y=c[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*x+(p[1]-a[1])*y)/(x*x+y*y||1)));b=Math.min(b,Math.hypot(p[0]-a[0]-t*x,p[1]-a[1]-t*y))}return b}
 let where={};
 function locate(){let b=[1e9],l=[1e9];for(const s of D.pistes){const q=onSeg(pos,s.p);if(q<b[0])b=[q,s]}for(const s of D.lifts){const q=onSeg(pos,s.p);if(q<l[0])l=[q,s]}where={p:b,l};
- $('here').textContent=b[0]<40?'Piste '+label(b[1]):l[0]<40?'Lift '+label(l[1]):b[0]<1500?`Nächste Piste: ${label(b[1])}, ${km(b[0])}`:`${km(b[0])} vom Skigebiet entfernt`}
+ $('here').textContent=b[0]<40?(b[1].ref||b[1].name?'Piste '+label(b[1]):'Verbindungspiste'):l[0]<40?'Lift '+label(l[1]):b[0]<1500?`Nächste Piste: ${label(b[1])}, ${km(b[0])}`:`${km(b[0])} vom Skigebiet entfernt`}
 const late=(n,h,m)=>m>=mins(h)?`${n} hat seit ${h} geschlossen.`:`${n} schließt um ${h}, das wird knapp.`;
 function update(force){if(!D||!pos)return;locate();const t=target();
  if(!t){$('next').textContent='Runde geschafft';$('sub').textContent='Wähle unter Ziel, wie es weitergeht.';route=null;L=[];return draw()}
  if(!t.lift){$('next').textContent=t.name;$('sub').textContent='Dieser Lift fehlt in den Kartendaten. Such ihn unter Ziel oder tippe auf „Lift weiter“.';route=null;L=[];return draw()}
- const da=dist(pos,t.lift.p[0]),dt=dist(pos,t.top.p.at(-1));
+ const da=Math.min(dist(pos,t.lift.p[0]),t.two?dist(pos,t.two.p[0]):1e9),dt=dist(pos,t.top.p.at(-1));
  if(da<90)been=true;const riding=been&&da>=90&&where.l?.[0]<45&&!home;if(been&&dt<130&&dt<da&&!home&&!free){been=false;st.i++;set('st',st);return update(true)}
- const n=Date.now();if(force||n-lastFind>8000){lastFind=n;const pv=PROG[st.p][st.i];route=find(G,pos,t.lift.a,{lvl:st.lvl,pref:new Set(!home&&!free&&st.i?pv.split('|')[1].toLowerCase().split(',').filter(Boolean):home?['2','2a']:[])});L=route?legs(G,route):[]}
+ const n=Date.now();if(force||n-lastFind>8000){lastFind=n;const pv=PROG[st.p][st.i];route=find(G,pos,t.two?[t.lift.a,t.two.a]:t.lift.a,{lvl:st.lvl,pref:new Set(!home&&!free&&st.i?pv.split('|')[1].toLowerCase().split(',').filter(Boolean):home?['2','2a']:[])});L=route?legs(G,route):[]}
  if(riding){$('next').textContent='Im Lift: '+t.name;const s=!free&&PROG[st.p][st.i+1]?.split('|')[1];$('sub').textContent=s?'Oben weiter auf Piste '+s.replace(/,/g,', '):'Oben geht es weiter.';route=null;L=[]}
  else if(da<90){$('next').textContent=home?(car?'Zurück am Auto':'Am Skibus'):'Einsteigen: '+t.name;$('sub').textContent=home?(car?'Gute Heimfahrt.':'Die Haltestelle ist an der Schönleitenbahn.'):'Oben geht es automatisch weiter.'}
  else if(L.length){$('next').textContent=say(L[0]);$('sub').textContent=(L[1]?'Danach: '+say(L[1])+'. ':'')+`Ziel ${t.name}, etwa ${clock(route.time)} Uhr`}
