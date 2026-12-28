@@ -23,6 +23,7 @@ Pisten-Navigation für den Skicircus Saalbach Hinterglemm Leogang Fieberbrunn al
 | --- | --- |
 | `js/core.js`, `js/data.js` | Wegenetz, Wegsuche, Pistendaten |
 | `js/huts.js` | Hütten: Webseite, Speisekarte, Telefon |
+| `js/menu.js` | Hütten: Auswahl an Gerichten und Preisen, von Hand gepflegt |
 | `js/nav.js`, `js/plan.js` | Führung, Zeiten, Umkehrzeit, Runden |
 | `js/live.js` | Lift- und Pistenstatus, Wetter, Lawinenlage |
 | `js/map.js`, `js/ui.js`, `js/app.js`, `js/pages.js` | Karte und Oberfläche |
