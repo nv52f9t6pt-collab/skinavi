@@ -10,7 +10,7 @@ class Karte {
     this.h = h; this.data = data; this.follow = true; this.ok = false; if (!globalThis.maplibregl) return; const [w, s, e, n] = this.bounds();
     const ras = (u, max) => ({ type: 'raster', tiles: [u], tileSize: 256, maxzoom: max, bounds: [12.2, 47.15, 13.05, 47.6] });
     const m = this.m = new maplibregl.Map({
-      container: el, attributionControl: false, minZoom: 9.5, maxZoom: 18, maxBounds: [[12.05, 47.1], [13.2, 47.65]], bounds: [[w, s], [e, n]], fitBoundsOptions: { padding: innerWidth < 760 ? { top: 120, bottom: Math.min(330, innerHeight * .4), left: 14, right: 14 } : { top: 30, bottom: 30, left: 460, right: 30 } }, dragRotate: true, pitchWithRotate: false, maxPitch: 65, fadeDuration: 120, localIdeographFontFamily: false,
+      container: el, attributionControl: false, minZoom: 9.5, maxZoom: 18, maxBounds: [[12.05, 47.1], [13.2, 47.65]], bounds: [[w, s], [e, n]], fitBoundsOptions: { padding: innerWidth < 760 ? { top: 74, bottom: 136, left: 12, right: 12 } : { top: 30, bottom: 30, left: 460, right: 30 } }, dragRotate: true, pitchWithRotate: false, maxPitch: 65, fadeDuration: 120, localIdeographFontFamily: false,
       style: { version: 8, sources: { winter: ras(TILES.winter, 17), luft: ras(TILES.luft, 18), relief: ras(TILES.relief, 17) }, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#e4eaf0' } },
         { id: 'winter', type: 'raster', source: 'winter', paint: { 'raster-brightness-min': ['interpolate', ['linear'], ['zoom'], 10, .64, 12.5, .47, 15, .42], 'raster-contrast': .2, 'raster-fade-duration': 150 } }, { id: 'kuehl', type: 'background', paint: { 'background-color': '#8fc0ff', 'background-opacity': .1 } },
         { id: 'relief', type: 'raster', source: 'relief', layout: { visibility: 'none' }, paint: { 'raster-brightness-min': .25 } }, { id: 'luft', type: 'raster', source: 'luft', layout: { visibility: 'none' }, paint: { 'raster-saturation': -.15 } }] }
@@ -18,7 +18,7 @@ class Karte {
     // Im 3D-Gelände die Höhe während der Fahrt festhalten, sonst gerät die Kamera unter den Berg
     const ease = m.easeTo.bind(m); m.easeTo = (o, e) => ease(m.getTerrain() ? { ...o, freezeElevation: true } : o, e);
     m.touchZoomRotate.enableRotation(); m.on('error', () => { }); m.on('styleimagemissing', e => this.icon(e.id));
-    m.on('load', () => { this.layers(); this.ok = true; h.ready() }); const man = e => { if (e.originalEvent && this.follow) { this.follow = false; h.moved() } }; m.on('dragstart', man); m.on('zoomstart', e => { if (e.originalEvent) this.zoomed = Date.now() }); m.on('rotatestart', man);
+    m.on('load', () => { this.layers(); this.ok = true; h.ready() }); const man = e => { if (!e.originalEvent) return; h.hand(); if (this.follow) { this.follow = false; h.moved() } }; m.on('dragstart', man); m.on('zoomstart', e => { if (e.originalEvent) { this.zoomed = Date.now(); h.hand() } }); m.on('rotatestart', man);
     m.on('click', e => this.click(e)); m.on('contextmenu', e => h.hold(xy(e.lngLat.lat, e.lngLat.lng))); let tm; m.on('touchstart', e => { clearTimeout(tm); if (e.points.length == 1) tm = setTimeout(() => h.hold(xy(e.lngLat.lat, e.lngLat.lng)), 650) }); for (const x of ['touchmove', 'touchend', 'touchcancel', 'dragstart']) m.on(x, () => clearTimeout(tm)); m.on('rotate', () => h.turned(m.getBearing()));
   }
   bounds() { return [12.539, 47.347, 12.761, 47.467] }

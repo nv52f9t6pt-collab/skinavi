@@ -11,6 +11,9 @@ Pisten-Navigation für den Skicircus Saalbach Hinterglemm Leogang Fieberbrunn al
 - Umkehrzeit und Warnung, bevor der letzte nötige Lift schließt
 - Lift- und Pistenstatus, Wetter, Schnee, Lawinenlage und Webcams
 - Runden nach verfügbarer Zeit, eigene Sperren, Treffpunkt
+- Hütten mit Link zur offiziellen Speisekarte, Preisrahmen und Telefon
+- Ohne GPS im Lift geht die Führung oben richtig weiter, alte Live-Daten sind mit Uhrzeit gekennzeichnet
+- Viel Platz für die Karte: unten nur eine Zeile, ein Tipp auf die Karte blendet alles aus
 - Spur, Tagebuch und Sterne für Pisten. Alles bleibt auf dem Handy, es gibt keinen Server und keine Anmeldung.
 - Funktioniert nach dem ersten Start auch ohne Netz, Kartenbilder lassen sich vorab laden
 
@@ -19,6 +22,7 @@ Pisten-Navigation für den Skicircus Saalbach Hinterglemm Leogang Fieberbrunn al
 | Datei | Aufgabe |
 | --- | --- |
 | `js/core.js`, `js/data.js` | Wegenetz, Wegsuche, Pistendaten |
+| `js/huts.js` | Hütten: Webseite, Speisekarte, Telefon |
 | `js/nav.js`, `js/plan.js` | Führung, Zeiten, Umkehrzeit, Runden |
 | `js/live.js` | Lift- und Pistenstatus, Wetter, Lawinenlage |
 | `js/map.js`, `js/ui.js`, `js/app.js`, `js/pages.js` | Karte und Oberfläche |

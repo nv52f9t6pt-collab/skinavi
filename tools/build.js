@@ -51,7 +51,7 @@ function buildSki(waysText, elevText, poiText, imsText) {
       continue;
     }
     const con = T['piste:type'] == 'connection'; let ref = (T['piste:ref'] || T.ref || '').split(/[,;\/]/)[0].trim(); const name = T['piste:name'] || (T.name && !/^\d+[a-z]?$/.test(T.name) ? T.name : '');
-    let d = con ? 1 : D[T['piste:difficulty']] || 2; const o = reg == 'S' && OFF.get(norm(ref)); if (o) d = o[0];
+    let d = con ? 1 : D[T['piste:difficulty']] || 2; const o = reg == 'S' && OFF.get(norm(ref)); if (o) d = o[0]; if (/skiroute/i.test(name) || /^(zum wallegghof|eibing)$/i.test(name)) d = 4;
     const area = T.area == 'yes' || P.length > 3 && d2(P[0], P.at(-1)) < 1;
     let G = R; const dz = G.at(-1)[2] - G[0][2], len = G.reduce((s, p, i) => i ? s + d2(G[i - 1], p) : 0, 0), warn = !area && !con && dz > 12 && dz / len > .03; if (warn) G = [...G].reverse();
     pistes.push({ id: +id, ref, name, d, reg, con: con ? 1 : 0, area: area ? 1 : 0, off: o ? 1 : 0, two: T['piste:oneway'] == 'no' || T.oneway == 'no' ? 1 : 0, rev: warn ? 1 : 0, g: enc(thin(G)) });
@@ -62,11 +62,13 @@ function buildSki(waysText, elevText, poiText, imsText) {
   const top = r => { const l = lifts.find(x => x.ref == r), a = l.g.split(' ').map(s => s.split(',').map(Number)); let y = 0, x = 0, z = 0; for (const q of a) { y += q[0]; x += q[1]; z += q[2] } return [y / 1e5, x / 1e5, z] };
   const base = r => { const q = lifts.find(x => x.ref == r).g.split(' ')[0].split(',').map(Number); return [q[0] / 1e5, q[1] / 1e5, q[2]] };
   const BY = { '12er Treff': top('B2'), 'B3': base('L1'), 'Hüttengaudi': base('L1'), 'Montana Royal Alpin Club': top('H2'), 'Forsthofalm': [47.43486, 12.70266, 1050] };
+  // Name in der Live-Karte -> Name in OpenStreetMap, wenn beide verschieden sind
+  const ALIAS = { 'Genuss Hoch 12': 'Bigfoot', 'Walleggalm': 'Wallegalm GmbH', '1350 - Die Alm über Saalbach': 'Die Alm 1350', 'Pulvermacher Almhütte': 'Pulvermacherscherm' }, KURZ = { '1350 - Die Alm über Saalbach': 'Die Alm 1350' };
   for (const x of ims) {
-    if (x.k != 'P' || x.c != '202') continue; const a = norm(x.t), a2 = a.replace(/(restaurant|barrestaurant|hutte|alm)$/, '');
+    if (x.k != 'P' || x.c != '202') continue; const a = norm(ALIAS[x.t] || x.t), a2 = a.replace(/(restaurant|barrestaurant|hutte|alm)$/, '');
     let m = food.filter(p => norm(p.t.name) == a); if (!m.length) m = food.filter(p => a2.length > 4 && (norm(p.t.name).includes(a2) || a.includes(norm(p.t.name))) && !/verleih/i.test(p.t.name));
     const p = m[0], c = p ? [p.la, p.lo, p.z] : BY[x.t]; if (!c) continue; m.forEach(q => used.add(q));
-    pois.push({ k: 'hut', n: x.t, la: +c[0].toFixed(5), lo: +c[1].toFixed(5), z: Math.round(c[2]), im: x.id, ...(p && (p.t.phone || p.t['contact:phone']) ? { tel: p.t.phone || p.t['contact:phone'] } : {}), ...(p && (p.t.website || p.t['contact:website']) ? { web: p.t.website || p.t['contact:website'] } : {}), ...(p ? {} : { ca: 1 }) });
+    pois.push({ k: 'hut', n: KURZ[x.t] || x.t, la: +c[0].toFixed(5), lo: +c[1].toFixed(5), z: Math.round(c[2]), im: x.id, ...(p && (p.t.phone || p.t['contact:phone']) ? { tel: p.t.phone || p.t['contact:phone'] } : {}), ...(p && (p.t.website || p.t['contact:website']) ? { web: p.t.website || p.t['contact:website'] } : {}), ...(p ? {} : { ca: 1 }) });
   }
   const pts = [...lifts, ...pistes].flatMap(o => { let y = 0, x = 0; return o.g.split(' ').map(s => { const q = s.split(','); y += +q[0]; x += +q[1]; return [y, x] }) });
   const close = (p, r) => { const q = [p.la * 1e5, p.lo * 1e5]; return pts.some(b => Math.abs(b[0] - q[0]) * KY < r && d2(b, q) < r) };

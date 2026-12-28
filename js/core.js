@@ -87,11 +87,11 @@ function build(data) {
 
 // ---------- Kosten ----------
 /* o = { lvl: 1..3, pace: Faktor, wait: Sekunden Anstehen, shut(kante): true = gesperrt, open(lift): [auf, zu] Minuten oder null,
-         pref: Set Pistenschlüssel, avoid: Set, rate: {}, t0: Startzeit in Minuten, buf: Puffer in Minuten } */
+         pref: Set Pistenschlüssel, treu: eine Piste, die ganz gefahren werden soll, avoid: Set, rate: {}, t0: Startzeit in Minuten, buf: Puffer in Minuten } */
 const secs = (e, o) => e.k == 'b' ? e.t + 600 : e.k == 'l' || e.k == 'd' ? e.t + (o.wait ?? 180) : e.k == 'p' ? e.t * (o.pace || 1) : e.t;
 function cost(e, o) {
   const t = secs(e, o); if (e.k == 'b') return t * 2 + 2400; if (e.k == 'w') return t * 1.7 + 4; if (e.k == 'l') return t + 60; if (e.k == 'd') return t * 1.6 + 420;
-  const d = e.s.d, lvl = o.lvl || 2; let c = t; if (d == 4) c = t * 40 + 200; else if (d > lvl) c = t * 9 + e.L * .6;
+  const d = e.s.d, lvl = o.lvl || 2; let c = t; if (d == 4) c = t * 40 + 200; else if (d > lvl) c = t * 9 + e.L * .6; if (o.treu) return e.s.key == o.treu ? t * .15 : c * 3 + e.L * .3;
   if (o.pref?.has(e.s.key)) c *= .45; if (o.avoid?.has(e.s.key)) c *= 2.2; const r = o.rate?.[e.s.key]; if (r) c *= 1 + (3 - r) * .09; return c;
 }
 const SWAP = 40;                                                     // Sekunden, die ein Pistenwechsel in der Suche kostet
@@ -125,17 +125,33 @@ function search(g, from, goal, o) {
 }
 // Ein Lift, der zwei Berge fast eben verbindet, darf von beiden Seiten genommen werden (Reckmoos Nord I)
 const quer = l => l.both && Math.abs(l.hi - l.lo) < 90 && l.len > 300;
-/* Ganze Runde als ein Weg. stops: [{lift, pref}] oder [{goal: Map|Knoten, name}]. Liefert { edges, start, time, marks: [Kantenindex am Ende jeder Etappe] } */
+/* Ganze Runde als ein Weg. stops: [{lift, pref}] oder [{goal: Map|Knoten, name, treu}]. Liefert { edges, start, time, marks: [Kantenindex am Ende jeder Etappe] }.
+   Etappenlifte, die stehen, werden übersprungen (aus), ebenso solche, die nicht oder zu spät erreichbar sind (weg).
+   late = erster Lift, der vorher schließt, fail = Etappe, ab der es nicht weitergeht */
 function plan(g, from, stops, o = {}) {
-  const edges = [], marks = []; let time = 0, start = null, t0 = o.t0 ?? 0, pref = o.pref0 || null;
+  const edges = [], marks = [], aus = [], weg = [], letzte = stops.length - 1; let late = null, time = 0, start = null, t0 = o.t0 ?? 0, pref = o.pref0 || null;
   for (let i = 0; i < stops.length; i++) {
-    const s = stops[i], goal = s.lift ? new Map(quer(s.lift) ? [[s.lift.a, 0], [s.lift.b, 0]] : [[s.lift.a, 0]]) : s.goal;
-    const r = find(g, from, goal, { ...o, t0, pref: pref || o.pref }); if (!r) return i ? { edges, start, time, marks, fail: i } : null;
+    const s = stops[i]; if (s.lift && o.shut) { const e = [...g.E[s.lift.a], ...g.E[s.lift.b]].find(e => e.s == s.lift); if (!e || o.shut(e)) { aus.push(s.lift); marks.push(edges.length); pref = s.pref || pref; continue } }
+    const goal = s.lift ? new Map(quer(s.lift) ? [[s.lift.a, 0], [s.lift.b, 0]] : [[s.lift.a, 0]]) : s.goal;
+    const r = find(g, from, goal, { ...o, t0, pref: pref || o.pref, treu: s.treu }); if (!r) { if (s.lift && i < letzte) { weg.push(s.lift); marks.push(edges.length); continue } return edges.length ? { edges, start, time, marks, aus, weg, late, fail: i } : null }
+    const h = s.lift && o.open?.(s.lift); if (h && t0 + (r.time + (o.wait ?? 180)) / 60 > h[1]) { late ||= s.lift; if (i < letzte) { weg.push(s.lift); marks.push(edges.length); continue } return edges.length ? { edges, start, time, marks, aus, weg, late, fail: i } : null }
     if (start == null) start = r.start; edges.push(...r.edges); time += r.time; t0 += r.time / 60; let at = r.end;
-    if (s.lift) { const e = g.E[at].find(e => e.s == s.lift && (e.k == 'l' || e.k == 'd')); const h = o.open?.(s.lift); if (h && t0 + (o.wait ?? 180) / 60 > h[1]) return i || r.edges.length ? { edges, start, time, marks, fail: i, late: s.lift } : null; const w = h && t0 < h[0] ? (h[0] - t0) * 60 : 0; edges.push(e); const x = secs(e, o) + w; time += x; t0 += x / 60; at = e.to }
+    if (s.lift) { const e = g.E[at].find(e => e.s == s.lift && (e.k == 'l' || e.k == 'd')); const w = h && t0 < h[0] ? (h[0] - t0) * 60 : 0; edges.push(e); const x = secs(e, o) + w; time += x; t0 += x / 60; at = e.to }
     marks.push(edges.length); pref = s.pref; from = { n: at };
   }
-  return { edges, start, time, marks, end: from.n };
+  if (start == null) return null; return { edges, start, time, marks, aus, weg, late, end: from.n };
+}
+/* Wie plan(), aber ohne Sackgasse: Reicht der Tag nicht mehr für alle Lifte, fallen die letzten Etappen vor dem Ziel weg.
+   kurz = Zahl der dafür gestrichenen Etappen */
+function planRest(g, from, stops, o = {}) {
+  const r = plan(g, from, stops, o), n = stops.length, end = stops[n - 1]; if (r && r.fail == null || n < 2 || end.lift) return r;
+  let lo = 0, hi = r ? r.fail : 0, best = null; for (let i = 0; i < n - 1; i++) if (!stops[i].lift) lo = i + 1;
+  while (lo <= hi) { const k = (lo + hi) >> 1, q = plan(g, from, [...stops.slice(0, k), end], o); if (q && q.fail == null) { best = { k, q }; lo = k + 1 } else hi = k - 1 }
+  if (!best || best.k >= n - 1) return r; const { k, q } = best, m = q.marks, v = k ? m[k - 1] : 0; q.marks = [...m.slice(0, k), ...Array(n - 1 - k).fill(v), m[k]]; q.kurz = n - 1 - k; q.late ||= r?.late; q.aus = [...new Set([...r?.aus || [], ...q.aus])]; return q;
+}
+// Der längste zusammenhängende Zug einer Piste, Abschnitte in Fahrtrichtung
+function zug(parts) {
+  let best = [], bl = -1; for (const s of parts) { const o = [s], left = new Set(parts); left.delete(s); let c = s, L = s.len; for (;;) { const e = c.p.at(-1), n = [...left].map(x => [dist(x.p[0], e), x]).filter(x => x[0] < 60).sort((a, b) => a[0] - b[0] || b[1].len - a[1].len)[0]?.[1]; if (!n) break; left.delete(n); o.push(c = n); L += n.len } if (L > bl) { bl = L; best = o } } return best;
 }
 // Steht man abseits, beginnt der Weg mit einem Stück bis zum Netz
 function approach(g, p, r) {
@@ -213,4 +229,4 @@ const runName = r => (r.ref ? 'Piste ' + r.ref : r.name) + (r.reg == 'Z' ? ' (Sc
 // Projektion eines Punktes auf eine Linie: [Abstand, Strecke bis dort, Höhe, Segment]
 function onLine(p, w) { let b = [1e9, 0, 0, 0], s = 0; for (let i = 1; i < w.length; i++) { const a = w[i - 1], c = w[i], x = c[0] - a[0], y = c[1] - a[1], L = Math.hypot(x, y), t = L ? Math.max(0, Math.min(1, ((p[0] - a[0]) * x + (p[1] - a[1]) * y) / (L * L))) : 0, q = Math.hypot(p[0] - a[0] - t * x, p[1] - a[1] - t * y); if (q < b[0]) b = [q, s + t * L, (a[2] ?? 0) + t * ((c[2] ?? 0) - (a[2] ?? 0)), i]; s += L } return b }
 
-if (typeof module != 'undefined') module.exports = { LAT0, LON0, KX, KY, xy, ll, dist, bear, turnOf, norm, hm, mh, km, dur, decode, pkey, build, find, plan, quer, starts, approach, tree, latest, legs, say, dirWord, label, liftBy, runName, onLine, secs, cost, Heap, DNAME };
+if (typeof module != 'undefined') module.exports = { LAT0, LON0, KX, KY, xy, ll, dist, bear, turnOf, norm, hm, mh, km, dur, decode, pkey, build, find, plan, planRest, zug, quer, starts, approach, tree, latest, legs, say, dirWord, label, liftBy, runName, onLine, secs, cost, Heap, DNAME };

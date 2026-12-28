@@ -6,15 +6,15 @@ if (typeof require != 'undefined') Object.assign(globalThis, require('./core.js'
    now()          Uhrzeit in Minuten seit Mitternacht
    opts()         Optionen der Wegsuche (lvl, wait, pace, open, shut, rate)
    say(text, art) Ansage. art: 'weg' | 'jetzt' | 'info' | 'warn'
-   on(name, wert) Ereignisse: route, lift, top, ziel, neu, abfahrt, piste */
+   on(name, wert) Ereignisse: route, lift, top, ziel, neu, abfahrt, piste, hinweis */
 class Nav {
   constructor(data, g, h) { this.data = data; this.g = g; this.h = h; this.cand = new Map(); this.reset(); this.goal = null; this.route = null; this.desc = this.fresh() }
-  reset() { this.pos = null; this.prev = null; this.hp = null; this.lift = null; this.ski = null; this.hd = null; this.v = 0; this.off = 0; this.offFrom = null; this.cand.clear(); this.v0 = 0; this.still = 0 }
+  reset() { this.pos = null; this.prev = null; this.hp = null; this.lift = null; this.ski = null; this.hd = null; this.v = 0; this.off = 0; this.offFrom = null; this.cand.clear(); this.luecke = null; this.zweifel = null; this.t = 0 }
   fresh() { return { keys: new Map(), m: 0, down: 0, max: 0, t0: null, t1: null, zTop: null } }
 
   // ---------- Ziel ----------
   /* goal: { name, stops:[{lift,pref}|{goal,name,p}], kind:'lift'|'ort'|'auto'|'runde', lvl? } */
-  setGoal(goal) { this.goal = goal; this.at = 0; this.done = false; const r = this.replan('start'); if (!r) { this.goal = null; this.route = null } return r }
+  setGoal(goal, at = 0) { this.goal = goal; this.at = Math.max(0, Math.min(at, goal.stops.length - 1)); this.done = false; this.gesagt = new Set(); const r = this.replan('start'); if (!r) { this.goal = null; this.route = null } return r }
   clear() { this.goal = null; this.route = null; this.done = false; this.h.on('route', null) }
   opts(t0) { const o = this.h.opts(); return { ...o, lvl: Math.max(o.lvl || 2, this.goal?.lvl || 0), t0: t0 ?? this.h.now() } }
   // Weg ab hier zu den restlichen Zielen. why: 'start' | 'ab' (abgekommen) | 'lift' (anderer Lift) | 'sperre'
@@ -23,14 +23,20 @@ class Nav {
     if (this.lift) { const l = this.lift; from = { n: l.dir > 0 ? l.l.b : l.l.a }; lead = l.l.min * 60 * (1 - l.f); pre = [this.g.E[l.dir > 0 ? l.l.a : l.l.b].find(e => e.s == l.l)];
       const s = stops[0]; if (s?.lift == l.l) { this.at++; stops.shift(); if (!stops.length) stops.push({ goal: from.n, name: s.lift.name, p: g.N[from.n] }), this.at-- } }
     else if (!this.pos) return null; else from = this.pos;
-    let r = plan(g, from, stops, { ...this.opts(t0 + lead / 60), pref0: this.at ? this.goal.stops[this.at - 1]?.pref : null });
-    if (!r) return null;
+    const r = planRest(g, from, stops, { ...this.opts(t0 + lead / 60), pref0: this.at ? this.goal.stops[this.at - 1]?.pref : null });
+    if (!r) return null; r.hinweis = this.hinweis(r);
     if (pre.length) { r.edges = [...pre, ...r.edges]; r.time += lead; r.marks = r.marks.map(x => x + 1); r.start = pre[0].from }
     else approach(g, this.pos, r);
     this.setRoute(r, why); return this.route;
   }
+  // Was am Weg anders ist als geplant. Jede Sache nur einmal sagen
+  hinweis(r) {
+    const G = this.gesagt ||= new Set(), neu = k => !G.has(k) && G.add(k), o = [], a = (r.aus || []).filter(l => neu('a' + l.i)), h = r.late && this.h.opts().open?.(r.late), zu = h ? `, ${label(r.late)} fährt nur bis ${mh(h[1])}` : '';
+    if (a.length) o.push(`${a.map(label).join(' und ')} ${a.length > 1 ? 'stehen' : 'steht'}. Der Weg führt daran vorbei.`);
+    const w = (r.weg || []).filter(l => neu('w' + l.i)); if ((r.kurz || r.late && w.length) && neu('kurz')) o.push(r.late || !r.aus?.length ? `Die ganze Runde klappt heute nicht mehr${zu}. Ich kürze ab.` : 'Die Runde wird dadurch kürzer.'); else if (w.length && !r.late) o.push(`${[...new Set(w.map(label))].slice(0, 3).join(', ')}${w.length > 1 ? ' fallen' : ' fällt'} deshalb weg.`); if (r.fail != null && neu('fail')) o.push(`Der Weg endet heute vorher${zu}.`); return o.join(' ');
+  }
   setRoute(r, why) {
-    const g = this.g; r.legs = legs(g, r); let m = 0; r.t0 = this.h.now();
+    const g = this.g; this.zweifel = null; this.teil = null; r.legs = legs(g, r); let m = 0; r.t0 = this.h.now();
     // Durchgehende Linie mit Strecke, Etappe und Fahrzeit je Punkt
     r.pts = []; r.cum = []; r.leg = []; r.sec = []; let s = 0; const o = this.opts();
     r.legs.forEach((l, i) => { l.m0 = m; const line = l.k == 'l' || l.k == 'd' ? (l.k == 'l' ? l.s.p : [...l.s.p].reverse()) : l.pts; const L = line.reduce((a, p, j) => a + (j ? dist(p, line[j - 1]) : 0), 0) || 1, T = l.e.reduce((a, e) => a + secs(e, o), 0); let c = 0; line.forEach((p, j) => { if (j) c += dist(p, line[j - 1]); r.pts.push(p); r.cum.push(m + c); r.leg.push(i); r.sec.push(s + T * c / L) }); m += L; s += T; l.m1 = m; l.T = T; l.said = 0 });
@@ -42,23 +48,58 @@ class Nav {
     if (this.lift && r.legs[0]?.s == this.lift.l) this.prog = r.legs[0].m1 * this.lift.f;
     this.h.on('route', r, why);
     const f = r.legs[0]; if (!f) { this.arrive(); return }
-    if (why == 'start') { if (!this.lift) this.h.say(this.first(f), 'weg') }
-    else if (why == 'ab') { this.h.on('neu', r); if (!this.lift) this.h.say('Neuer Weg. ' + this.first(f), 'jetzt') }
-    else if (why == 'sperre') this.h.say('Der Weg wurde wegen einer Sperre angepasst. ' + this.first(f), 'info');
+    const x = r.hinweis ? ' ' + r.hinweis : ''; if (x) this.h.on('hinweis', r.hinweis);
+    if (why == 'start') { if (!this.lift) this.h.say(this.first(f) + x, 'weg'); else if (x) this.h.say(r.hinweis, 'info') }
+    else if (why == 'ab') { this.h.on('neu', r); if (!this.lift) this.h.say('Neuer Weg. ' + this.first(f) + x, 'jetzt') }
+    else if (why == 'sperre') this.h.say((x ? r.hinweis : 'Der Weg wurde wegen einer Sperre angepasst.') + ' ' + this.first(f), 'info'); else if (x) this.h.say(r.hinweis, 'info');
     f.said = 3;
   }
   first(f) { const r = this.route, n = r.legs[1]; if (f.k == 'l' || f.k == 'd') return `Einsteigen in ${label(f.s)}.`; if (f.k == 'b') return say(f) + '.'; if (f.k == 'w') return `${up(spoken(f.L))} zu Fuß${n ? ', dann ' + this.act(1) : ''}.`; if (f.id == 'p~') return `Fahr ${spoken(f.L)}${n && n.k != 'w' ? ' in Richtung ' + legName(n) : ' geradeaus'}.`; return `Folge ${legName(f)} für ${spoken(f.L)}.` }
 
   // ---------- Neuer Standort ----------
+  // Liefert false, wenn der Standort zu ungenau oder unmöglich ist und nicht verwendet wurde
   fix(f) {
-    if (f.acc > 150) return; const p = [f.x, f.y, f.z ?? null], t = f.t, a = this.prev; let dt = a ? (t - a.t) / 1000 : 0; if (a && dt <= 0) return;
-    const d = a ? dist(p, a.p) : 0; if (a && dt < 90 && d / dt > 45) { if (++this.bad < 4) return } this.bad = 0;
+    if (f.acc > 150) return false; const p = [f.x, f.y, f.z ?? null], t = f.t, a = this.prev; let dt = a ? (t - a.t) / 1000 : 0; if (a && dt <= 0) return false;
+    const d = a ? dist(p, a.p) : 0; if (a && dt < 90 && d / dt > 45) { if (++this.bad < 4) return false } this.bad = 0;
+    // Länger kein Standort, etwa weil das Handy gesperrt in der Tasche war: merken, wo und wie hoch man vorher war
+    const weg = this.t ? (t - this.t) / 1000 : 0; if (a && weg > 40) { const G = this.luecke, z = this.boden(a.p); this.luecke = G ? { ...G, dt: G.dt + weg, n: 0 } : { p: a.p, z, dt: weg, n: 0 }; const z1 = this.boden(p); if (!this.lift && z != null && z1 != null && z1 - z > 35) { const run = this.desc; run.t1 = this.t; if (run.m > 150) this.h.on('abfahrt', run); this.desc = this.fresh() } }
     const v = f.v ?? (a && dt < 30 ? d / dt : 0); this.v = this.v * .4 + v * .6; this.pos = p; this.acc = f.acc ?? 10; this.t = t;
     // Ohne Kompasswert vom Handy: Richtung aus den letzten rund 14 gefahrenen Metern
     if (!this.hp || t - this.hp.t > 25000) this.hp = { p, t }; const hd = dist(p, this.hp.p); if (f.hd != null && v > 1.3) { this.hd = f.hd; this.hp = { p, t } } else if (hd > 14) { this.hd = bear(this.hp.p, p); this.hp = { p, t } }
     this.detectLift(p, t, d, dt); this.detectPiste(p, d); this.stats(p, t, d, dt, v); this.follow(p, t);
-    if (!a || d > 3 || dt > 8) this.prev = { p, t }; else this.prev = { p: a.p, t: a.t };
+    if (!a || d > 3 || dt > 8) this.prev = { p, t }; else this.prev = { p: a.p, t: a.t }; return true;
   }
+  boden(p) { const a = this.g.near(p, 60)[0]; return a ? this.g.N[a[1]][2] : p[2] ?? null }
+  // Kleinster Abstand zum Weg zwischen Etappe a und b (ohne b), frühestens ab Strecke m0: [Abstand, Strecke]
+  zumWeg(p, a, b, m0 = 0) { const r = this.route; let o = [1e9, 0]; for (let k = 1; k < r.pts.length; k++) { if (r.leg[k] < a || r.cum[k] < m0) continue; if (r.leg[k] >= b) break; const q = seg(p, r.pts[k - 1], r.pts[k]); if (q[0] < o[0]) o = [q[0], r.cum[k - 1] + (r.cum[k] - r.cum[k - 1]) * q[1]] } return o }
+  zeitBei(m) { const r = this.route; let k = 1; while (k < r.cum.length - 1 && r.cum[k] < m) k++; const f = (m - r.cum[k - 1]) / ((r.cum[k] - r.cum[k - 1]) || 1); return r.sec[k - 1] + (r.sec[k] - r.sec[k - 1]) * Math.max(0, Math.min(1, f)) }
+  // Nächste Etappe des Ziels, wenn der Weg bis einschließlich i gefahren ist
+  atNach(i) { const r = this.route; let a = this.at; r.stopLeg.forEach((k, j) => { if (k <= i) a = Math.max(a, r.at0 + j + 1) }); return Math.min(a, this.goal.stops.length - 1) }
+  /* Nach einer Lücke: Ist man inzwischen mit einem der nächsten Lifte gefahren? Entscheidend sind Ort, Höhe und Zeit.
+     Liefert true, wenn für diesen Standort alles erledigt ist. */
+  holAuf(p, t) {
+    const G = this.luecke, r = this.route; if (!G || this.lift) return false; if (++G.n > 12) { this.luecke = null; return false } if (this.acc > 70 && G.n < 4) return true;
+    const L = []; for (let i = this.li; i < r.legs.length && L.length < 7; i++) if ('ld'.includes(r.legs[i].k)) L.push(i); if (!L.length) { this.luecke = null; return false }
+    const g = this.g, o = this.opts(), wait = o.wait ?? 180, tol = Math.max(45, Math.min(90, this.acc * 1.6 + 20)), jetzt = this.zeitBei(this.prog), z = this.boden(p), plus = z != null && G.z != null ? z - G.z : 0, hoch = plus > 35;
+    const vor = Math.min(dist(p, r.pts[r.leg.indexOf(L[0])]), L[0] > this.li ? this.zumWeg(p, this.li, L[0], this.prog - 120)[0] : 1e9), brauch = L.map((i, j) => r.sec[r.leg.lastIndexOf(i)] - jetzt - wait * (j + 1)); let best = null, seil = null;
+    L.forEach((i, j) => {
+      if (G.dt < brauch[j] * .55) return; const l = r.legs[i], P = l.k == 'l' ? l.s.p : [...l.s.p].reverse(), top = P.at(-1), e = dist(p, top); let nx = i + 1; while (nx < r.legs.length && !'ld'.includes(r.legs[nx].k)) nx++;
+      let [d, m] = nx > i + 1 ? this.zumWeg(p, i + 1, nx) : [1e9, l.m1]; if (e < 130 && (z == null || Math.abs(z - top[2]) < 45) && e * .3 < d) { d = e * .3; m = l.m1 }
+      if (d <= tol && (!best || d + j * 10 < best.x)) best = { x: d + j * 10, d, m, i }; const q = onLine(p, P); if (!seil && q[0] < 35 && q[1] > 80 && q[1] < l.s.len - 60 && (G.z == null || q[2] - G.z > 35)) seil = { l, s: q[1], q: q[0], i };
+    });
+    if (seil && vor > tol && (!best || seil.q < best.d - 5)) { this.luecke = null; this.enter(seil.l.s, seil.l.k == 'l' ? 1 : -1, seil.s, t); return true }
+    if (best && (hoch || vor > tol)) {
+      this.luecke = null; this.off = 0; this.offFrom = null; const s = r.legs[best.i].s; this.h.on('top', { lift: s, dir: 1, top: 1 }); this.goLeg(best.i); if (best.i + 1 >= r.legs.length) { this.passed(best.i); this.arrive(); return true }
+      this.goLeg(best.i + 1); this.prog = best.m; const l = r.legs[this.li], rest = l.m1 - this.prog; l.said = 3; this.h.say('ldb'.includes(l.k) ? `Weiter mit ${l.k == 'b' ? 'dem Skibus' : label(l.s)}.` : l.k == 'w' ? 'Weiter auf dem Weg.' : `Weiter auf ${legName(l)}, noch ${spoken(rest)}.`, 'jetzt'); return true;
+    }
+    // Oben, aber auf einer anderen Piste als geplant: Welcher Etappenlift führt von oben auf Ski hierher?
+    if (hoch && !best && G.n >= 2) for (let j = 0; j < L.length; j++) { if (G.dt < brauch[j] * .55 || L[j] + 1 >= r.legs.length) break; const l = r.legs[L[j]], T = tree(g, l.k == 'l' ? l.s.b : l.s.a, { ...o, nolift: true, max: 1800 }); if (g.near(p, 60).some(([, n]) => T.D[n] < Infinity)) { const a = this.atNach(L[j]); if (a == this.at) break; this.luecke = null; this.at = a; this.replan('ab'); return true } }
+    // Nicht zu entscheiden: fragen statt raten
+    if ((best || G.n >= 6) && G.dt > brauch[0]) { const i = best ? best.i : L[0], a = this.atNach(i); this.luecke = null; if (a > this.at) this.zweifel = { at: a, lift: r.legs[i].s, t }; return false }
+    if (vor <= tol) { if (G.n > 3) this.luecke = null; return false } return G.n < 6;
+  }
+  // Antwort auf „Schon mit A1 gefahren?“
+  antwort(ja) { const z = this.zweifel; this.zweifel = null; if (z && ja) { this.at = Math.max(this.at, z.at); this.lastRe = this.t; this.replan('ab') } }
 
   // Sitzt man in einem Lift? Fortschritt entlang der Seillinie, bergauf schneller als jeder zu Fuß
   detectLift(p, t, d, dt) {
@@ -94,7 +135,7 @@ class Nav {
     if (!e.exp && good[0] != e && e.run < 300) return; this.enter(e.l, e.dir, e.dir > 0 ? e.s : e.l.len - e.s, t);
   }
   enter(l, dir, s, t) {
-    this.lift = { l, dir, s, f: s / l.len, tm: t, t0: t, miss: 0, near: 0 }; this.cand.clear(); this.ski = null; const run = this.desc; run.t1 = t; if (run.m > 150) this.h.on('abfahrt', run); this.desc = this.fresh();
+    this.luecke = null; this.zweifel = null; this.lift = { l, dir, s, f: s / l.len, tm: t, t0: t, miss: 0, near: 0 }; this.cand.clear(); this.ski = null; const run = this.desc; run.t1 = t; if (run.m > 150) this.h.on('abfahrt', run); this.desc = this.fresh();
     this.off = 0; this.offFrom = null; const r = this.route;
     if (r) { let i = -1; for (let k = this.li; k < Math.min(r.legs.length, this.li + 9); k++) if (r.legs[k].s == l && r.legs[k].k == (dir > 0 ? 'l' : 'd')) { i = k; break }
       if (i >= 0) { this.goLeg(i); this.prog = r.legs[i].m0 + s; r.legs[i].said = 3 } else if (this.goal) { this.h.on('lift', this.lift); const n = this.replan('lift'); if (n) this.h.say(`Du sitzt in ${label(l)}. Ich habe den Weg ab der Bergstation neu berechnet.`, 'info'); return } }
@@ -128,7 +169,7 @@ class Nav {
   goLeg(i) { while (this.li < i) this.passed(this.li++), 0; }
   passed(i) { const r = this.route; r.stopLeg.forEach((k, j) => { if (k == i && this.at <= r.at0 + j) { this.at = Math.min(r.at0 + j + 1, this.goal.stops.length - 1); if (r.at0 + j + 1 < this.goal.stops.length) this.h.on('etappe', r.at0 + j + 1) } }) }
   follow(p, t) {
-    const r = this.route; if (!r || this.done) return; const l = r.legs[this.li];
+    const r = this.route; if (!r || this.done) { this.luecke = null; return } if (this.zweifel && t - this.zweifel.t > 240000) this.zweifel = null; if (this.luecke && this.holAuf(p, t)) return; const l = r.legs[this.li];
     if (this.lift) { if (l.s == this.lift.l) this.prog = l.m0 + (l.m1 - l.m0) * this.lift.f; return this.voice(t) }
     // Beste Stelle auf dem Weg: von kurz hinter mir bis zum nächsten Lift
     let stop = this.li; while (stop < r.legs.length - 1 && r.legs[stop].k != 'l' && r.legs[stop].k != 'd' && r.legs[stop].k != 'b') stop++;
@@ -142,6 +183,7 @@ class Nav {
       const w8 = this.next('ld'), c8 = w8 && this.cand.get(w8.s.i);
       if (base > 160 && !(c8?.run > 25) && (w > 5 && mv > 30 || w > 12 && mv > 15 || w > 40 || this.gap > 200 && w > 3) && t - (this.lastRe || 0) > 9000) { this.lastRe = t; const R = this.replan('ab'); if (!R) this.h.on('kein', null); return } }
     const end = r.legs.at(-1); if (this.li == r.legs.length - 1 && (end.k == 'p' || end.k == 'w')) { const m = r.len - this.prog; if (m < 35 || dist(p, r.end) < 45) return this.arrive() }
+    if (end.k == 'b' && this.li >= r.legs.length - 2 && dist(p, r.end) < 150) { this.goLeg(r.legs.length - 1); return this.arrive() }
     this.voice(t);
   }
   // Ansagen: vorwarnen, dann genau an der Stelle
@@ -154,11 +196,14 @@ class Nav {
     else if (n.said < 2 && D <= now) { n.said = 2; let s = n.k == 'l' || n.k == 'd' || n.k == 'b' ? `Gleich ${act}.` : `Jetzt ${act}.`; const n2 = r.legs[i + 2]; if (n2 && n.L < 160 && (n.k == 'p' || n.k == 'w')) { s = s.slice(0, -1) + `, danach ${this.act(i + 2)}.`; n2.said = 1 } this.h.say(s, 'jetzt') }
   }
   act(i) { const n = this.route.legs[i]; if (n.k == 'l') return `Talstation ${label(n.s)}`; if (n.k == 'd') return `${label(n.s)}, hinunterfahren`; if (n.k == 'b') return `Skibus in Richtung ${label(n.e[0].to2)}`; if (n.k == 'w') { const a = this.route.legs[i + 1]; return `${spoken(n.L)} zu Fuß${a ? ' zu ' + legName(a) : ''}` } const w = dirWord(n), z = this.route.legs[i + 1]; if (n.id == 'p~' && z && z.k != 'w') return `${w == 'geradeaus' ? 'geradeaus weiter' : w} in Richtung ${legName(z)}`; const hard = n.s.d > (this.h.opts().lvl || 2) ? `. Achtung, ${DNAME[n.s.d]}` : ''; return `${w == 'geradeaus' ? 'geradeaus weiter' : w} auf ${legName(n)}${hard}` }
-  arrive() { if (this.done) return; this.done = true; this.h.on('ziel', this.goal); this.h.say(this.goal?.kind == 'runde' ? 'Geschafft, das war die ganze Runde.' : `Ziel erreicht: ${this.goal?.name || ''}.`, 'jetzt') }
+  arrive() {
+    if (this.done) return; this.done = true; const r = this.route, f = r?.fail != null; this.teil = f ? { late: r.late || null } : null; this.h.on('ziel', this.goal);
+    this.h.say(f ? `Hier endet der Weg für heute.${r.late ? ' ' + label(r.late) + ' fährt nicht mehr.' : ''}` : r?.kurz ? 'Du bist am Ende der abgekürzten Runde.' : this.goal?.kind == 'runde' ? 'Geschafft, das war die ganze Runde.' : `Ziel erreicht: ${this.goal?.name || ''}.`, 'jetzt');
+  }
 
   // ---------- Auskunft für die Anzeige ----------
   status() {
-    const r = this.route; if (!r) return null; const i = this.li, l = r.legs[i]; let k = 1; while (k < r.cum.length - 1 && r.cum[k] < this.prog) k++; const f = (this.prog - r.cum[k - 1]) / ((r.cum[k] - r.cum[k - 1]) || 1), gone = r.sec[k - 1] + (r.sec[k] - r.sec[k - 1]) * Math.max(0, Math.min(1, f));
+    const r = this.route; if (!r) return null; const i = this.li, l = r.legs[i]; const gone = this.zeitBei(this.prog);
     return { leg: l, i, next: r.legs[i + 1] || null, after: r.legs[i + 2] || null, left: Math.max(0, l.m1 - this.prog), rest: Math.max(0, r.len - this.prog), secs: Math.max(0, r.sum - gone), eta: this.h.now() + Math.max(0, r.sum - gone) / 60, done: this.done, off: this.off ? 1 : 0 };
   }
 }

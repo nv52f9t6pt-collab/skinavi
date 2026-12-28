@@ -21,9 +21,10 @@ function parseLive(j) {
   for (const p of P('202')) { const o = r.huts[p.id] = { st: st(p.status), name: clean(p.popup?.title), text: clean(p.searchdesc), img: p.popup?.info?.img || '' }; if (o.st != null) { r.n.h[1]++; r.n.h[0] += o.st } }
   for (const [k, art] of [['394', 'Snowpark'], ['363', 'Funslope'], ['385', 'Rennstrecke'], ['1107', 'SkiMovie']]) for (const p of P(k)) r.extra.push({ art, st: st(p.status), name: clean(p.popup?.title), text: clean(p.searchdesc) });
   for (const k of ['2807', '2809', '2820', '2816']) for (const p of P(k)) { const u = p.popup?.info?.img; if (u && /^https:\/\//.test(u) && !u.includes('livestream.saalbach')) r.cams.push({ id: String(p.id), name: clean(p.popup?.title).replace(/ Livestream$/, ''), img: u }) }
-  // Betrieb? Wenn kaum ein Lift offen ist, sagt der Status nichts über einzelne Lifte
-  r.betrieb = r.n.l[1] > 0 && r.n.l[0] / r.n.l[1] > .2; return r;
+  r.betrieb = r.n.l[0] > 0; return r;
 }
+// Stand der Live-Karte als Zeitpunkt. Zählt der Stand der Quelle, nicht wann das Handy sie geladen hat
+const standMs = l => { const t = Date.parse(l.stand); return isNaN(t) ? l.t : Math.min(t, l.t + 6e5) };
 // Webcam -> Ort auf der Karte: Lift und Ende der Bahn (1 = Berg)
 const CAMPOS = { 95959: ['B1', 0], 96051: ['H2', 1], 96315: ['A2', 1], 96540: ['I2', 1], 96603: ['B2', 1], 103435: ['L5', 1], 104308: ['E2', 1], 104399: ['F1', 0], 104544: ['F2', 1], 104718: ['F1', 1], 95953: ['D1', 0], 96267: ['A1', 0], 96318: ['A4', 1], 98005: ['ZX1', 0], 95723: ['L2', 1], 95724: ['L1', 1], 95725: ['L1', 0] };
 const CAMS0 = [['96315', 'Schattberg Ostgipfel', 'https://live-image.panomax.com/cams/1306/schattberg_480.jpg'], ['96318', 'Schattberg Westgipfel', 'https://www.saalbach.com/var/tmp/webcams/2121/1440-1080.jpg'], ['96603', 'Zwölferkogel', 'https://live-image.panomax.com/cams/1304/zwoelferkogel_480.jpg'], ['96051', 'Kohlmais', 'https://live-image.panomax.com/cams/1970/mobile_800x600.jpg'], ['96540', 'Wildenkarkogel', 'https://live-image.panomax.com/cams/1305/mobile_800x600.jpg'], ['103435', 'Großer Asitz', 'https://live-image.panomax.com/cams/3884/mobile_800x600.jpg'], ['95724', 'Asitz Mitte', 'https://portal.live-panorama.com/webcam_leogang_mittelstation_hd.jpg'], ['95725', 'Asitz Tal', 'https://portal.live-panorama.com/webcam_leogang_talstation_hd.jpg'], ['104308', 'Bergstation Reckmoos', 'https://live-image.panomax.com/cams/5843/preview_og.jpg'], ['104544', 'Lärchfilzkogel', 'https://live-image.panomax.com/cams/1302/laerchfilzkogel_480.jpg'], ['96267', 'Saalbach', 'https://www.saalbach.com/var/tmp/webcams/1290/1440-1080.jpg'], ['95953', 'Hinterglemm', 'https://www.saalbach.com/var/tmp/webcams/2120/1440-1080.jpg']].map(c => ({ id: c[0], name: c[1], img: c[2] }));
@@ -48,4 +49,4 @@ function parseLaw(j, land) {
     return { id, name, stufe: Math.max(0, ...rat.map(x => x.s)), text: rat.map(x => `${x.s} ${SNAME[x.s]}${el(x) ? ' ' + el(x) : ''}`).join(', '), prob: [...new Set((b.avalancheProblems || []).map(p => PROB[p.problemType]).filter(Boolean))], kurz: clean(b.avalancheActivity?.highlights), von: b.validTime?.startTime, bis: b.validTime?.endTime } });
 }
 async function getJson(u, ms = 15000) { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); try { const r = await fetch(u, { signal: c.signal, cache: 'no-cache', referrerPolicy: 'no-referrer', credentials: 'omit' }); if (!r.ok) throw Error('HTTP ' + r.status); return await r.json() } finally { clearTimeout(t) } }
-if (typeof module != 'undefined') module.exports = { parseLive, parseWx, parseLaw, CAMPOS, CAMS0, WC, SNAME, WX_URL, LIVE_URL, LAW_URL, REG };
+if (typeof module != 'undefined') module.exports = { standMs, parseLive, parseWx, parseLaw, CAMPOS, CAMS0, WC, SNAME, WX_URL, LIVE_URL, LAW_URL, REG };

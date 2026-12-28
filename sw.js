@@ -1,7 +1,10 @@
 // Skinavi offline: App und Pistendaten sofort aus dem Speicher, neue Fassung im Hintergrund. Kacheln bleiben über Updates hinweg.
-const C = 'skinavi-7b', KARTE = 'karte-skinavi', ML = 'https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl';
-const F = ['./', 'style.css', 'js/core.js', 'js/data.js', 'js/nav.js', 'js/plan.js', 'js/live.js', 'js/map.js', 'js/ui.js', 'js/app.js', 'js/pages.js', 'data/ski.json', 'manifest.webmanifest', 'icon.svg', 'icon-180.png'];
-self.addEventListener('install', e => e.waitUntil(caches.open(C).then(async c => { await c.addAll(F.map(u => new Request(u, { cache: 'reload' }))); await Promise.allSettled([ML + '.js', ML + '.css'].map(u => c.add(new Request(u, { mode: 'cors' })))) }).then(() => self.skipWaiting())));
+const C = 'skinavi-7c', KARTE = 'karte-skinavi', ML = 'https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl';
+const F = ['./', 'style.css', 'js/core.js', 'js/data.js', 'js/huts.js', 'js/nav.js', 'js/plan.js', 'js/live.js', 'js/map.js', 'js/ui.js', 'js/app.js', 'js/pages.js', 'data/ski.json', 'manifest.webmanifest', 'icon.svg', 'icon-180.png'];
+self.addEventListener('install', e => e.waitUntil(caches.open(C).then(async c => { await c.addAll(F.map(u => new Request(u, { cache: 'reload' }))); const alt = (await caches.keys()).some(k => k.startsWith('skinavi-') && k != C);
+  // Kartenbibliothek: bei schlechtem Netz die Kopie der alten Fassung übernehmen. Fehlt beides, bleibt die alte Fassung aktiv
+  await Promise.all([ML + '.js', ML + '.css'].map(async u => { try { await c.add(new Request(u, { mode: 'cors' })) } catch (f) { const h = await caches.match(u); if (h) await c.put(u, h); else if (alt) { await caches.delete(C); throw f } } }));
+}).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('skinavi-') && x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 const kachel = u => u.hostname == 'mapsneu.wien.gv.at' || u.hostname == 's3.amazonaws.com' && u.pathname.startsWith('/elevation-tiles-prod/');
 let n = 0; async function knapp() { if (++n % 200) return; const c = await caches.open(KARTE), k = await c.keys(); if (k.length > 9000) await Promise.all(k.slice(0, k.length - 8000).map(x => c.delete(x))) }
