@@ -1,6 +1,6 @@
 # Skinavi
 
-Pisten-Navigation für den Skicircus Saalbach Hinterglemm Leogang Fieberbrunn und für Kitzsteinhorn und Maiskogel in Kaprun, als Web-App fürs iPhone.
+Pisten-Navigation für den Skicircus Saalbach Hinterglemm Leogang Fieberbrunn und für die Schmittenhöhe in Zell am See und für Kitzsteinhorn und Maiskogel in Kaprun, als Web-App fürs iPhone.
 
 - App: https://nv52f9t6pt-collab.github.io/skinavi/
 - Aufs iPhone: in Safari öffnen, Teilen, „Zum Home-Bildschirm“.
@@ -8,6 +8,7 @@ Pisten-Navigation für den Skicircus Saalbach Hinterglemm Leogang Fieberbrunn un
 ## Was sie kann
 
 - Weg zu Lift, Piste, Hütte, WC, Bus oder Parkplatz, mit Ansage und sofortiger Neuberechnung
+- Alle Gebiete sind ein Netz: Route von jedem Ort zu jedem Ort, zwischen den Gebieten mit den Bussen 660, 680, 71 und dem Skibus (Abfahrten in `LINIEN` in `js/core.js`)
 - Umkehrzeit und Warnung, bevor der letzte nötige Lift schließt
 - Lift- und Pistenstatus, Wetter, Schnee, Lawinenlage und Webcams
 - Runden nach verfügbarer Zeit, eigene Sperren, Treffpunkt
@@ -37,6 +38,7 @@ Pisten-Navigation für den Skicircus Saalbach Hinterglemm Leogang Fieberbrunn un
 - Karte, Gelände, Luftbild: basemap.at (CC BY 4.0)
 - Höhen: Terrain Tiles auf AWS (Mapzen, unter anderem SRTM und Daten der Länder)
 - Betriebsstatus und Webcams: Live-Karten des Skicircus und des Kitzsteinhorns
+- Busfahrpläne Winter 2026/27: Salzburg Verkehr, schmitten.at und kitzsteinhorn.at, gelesen am 1.1.2027. Betriebszeiten der Schmittenhöhe: schmitten.at. Live-Daten gibt es für die Schmittenhöhe nicht
 - Wetter: Open-Meteo (CC BY 4.0)
 - Lawinenlage: Lawinenwarndienste Salzburg und Tirol
 - Kartendarstellung: MapLibre GL JS (BSD-3-Clause)

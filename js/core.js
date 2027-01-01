@@ -84,18 +84,47 @@ function build(data) {
   const st = [...new Set(data.lifts.flatMap(l => [l.a, l.b]))];
   for (const i of st) for (const j of st) { if (i == j) continue; const q = dist(N[i], N[j]), dz = Math.abs(N[i][2] - N[j][2]); if (q < 260 && dz < 30 || q < 900 && dz < 45 && N[i][2] < 1160 && N[j][2] < 1160) link(i, j, q * 1.2) }
   // Skibus im Glemmtal, nur wenn es anders nicht geht: Viehhofen bis Lengau, 8:30 bis 17:00, alle 10 bis 30 Minuten
-  const bus = { t: 'b', i: 'bus', ref: '', name: 'Skibus', hours: [510, 1010] }, stop = ['ZX1', 'I1', 'A1', 'H1', 'G1', 'D1', 'A10', 'B1', 'C1'].map(r => data.lifts.find(l => l.ref == r)).filter(Boolean);
-  for (const a of stop) for (const b of stop) { if (a == b) continue; const L = dist(N[a.a], N[b.a]) * 1.25; if (L > 700) edge(a.a, b.a, { k: 'b', s: bus, L, dz: N[b.a][2] - N[a.a][2], t: L / 7.5 + 60, to2: b }) }
+  const by = r => data.lifts.find(l => l.ref == r), bus = { t: 'b', i: 'bus', ref: '', name: 'Skibus', hours: [510, 1010] }, stop = ['ZX1', 'I1', 'A1', 'H1', 'G1', 'D1', 'A10', 'B1', 'C1'].map(by).filter(Boolean);
+  for (const a of stop) for (const b of stop) { if (a == b || 'ZX1I1'.includes(a.ref) && 'ZX1I1'.includes(b.ref)) continue; const L = dist(N[a.a], N[b.a]) * 1.25; if (L > 700) edge(a.a, b.a, { k: 'b', s: bus, L, dz: N[b.a][2] - N[a.a][2], t: L / 7.5 + 60, to2: b }) }
+  // Busse mit Fahrplan, sie verbinden die Skigebiete
+  for (const z of LINIEN) { const s = { t: 'b', i: 'b' + z.ref, ref: z.ref, name: z.name, alle: z.alle, gratis: z.gratis, teuer: z.teuer || 0 }; for (const [ab, frei, h] of z.fahrt) for (let i = 0; i < h.length; i++) for (let j = i + 1; j < h.length; j++) {
+    const [ra, ma, fa = 0] = h[i], [rb, mb, fb = 0, bis] = h[j], a = by(ra), b = by(rb); if (!a || !b) continue; const zeit = t => takt(t).filter(x => !bis || x <= hm(bis)).map(x => x + ma);
+    edge(a.a, b.a, { k: 'b', s, L: dist(N[a.a], N[b.a]) * 1.25, dz: N[b.a][2] - N[a.a][2], t: (mb - ma + fb) * 60, to2: b, zt: zeit(ab), zf: zeit(frei || ab), fuss: fa, fussZu: fb }) } }
   const free = N.push([0, 0, 0]) - 1; E.push([]); R.push([]);        // Platz für den eigenen Standort abseits der Pisten
   return { N, E, R, near, own, lifts: data.lifts, bus, free };
 }
+
+// ---------- Busse zwischen den Gebieten ----------
+/* Fahrpläne Winter 2026/27 (Salzburg Verkehr, schmitten.at, kitzsteinhorn.at), gelesen am 1.1.2027.
+   fahrt: [Abfahrten an der ersten Haltestelle, Abfahrten an Wochenenden und Feiertagen oder null, Haltestellen].
+   Haltestelle: [Lift, Minuten ab der ersten, Fußweg zum Lift in Minuten, letzte Abfahrt der ersten Haltestelle mit diesem Halt].
+   In Zell hält der Bus am Postplatz, von dort sind es einige Minuten zu Fuß bis zum cityXpress. */
+const LINIEN = [
+  { ref: '660', name: 'Bus 660', alle: 'alle 15 Minuten, mittags alle 30', gratis: 'mit Skipass gratis', fahrt: [
+    ['7:50-11:20/15 11:50-14:20/30 14:35-17:20/15 18:20-20:20/60', null, [['Z4', 0, 5], ['Z1', 9], ['KMK', 21], ['KGJ1', 34, 0, '16:35']]],
+    ['8:08-11:08/15 11:38-14:08/30 14:23-17:08/15 17:38', null, [['KGJ1', 0], ['KMK', 14], ['Z1', 25], ['Z4', 35, 5]]], ['18:54', '18:54-20:54/60', [['KMK', 0], ['Z4', 21, 5]]]] },
+  { ref: '680', name: 'Bus 680', alle: 'etwa jede Stunde', gratis: 'gratis mit dem Guest Mobility Ticket deiner Unterkunft', teuer: 4000, fahrt: [
+    ['8:22 8:52 9:52 10:52 11:22 12:22 13:22 13:52 14:22 14:52 15:22 15:52 16:22 17:22 18:22 19:22', '8:22-19:22/60', [['Z4', 0, 5], ['ZX1', 21], ['I1', 27], ['A1', 36]]],
+    ['8:53 9:23 9:53 10:23 10:53 11:28 12:28 13:53 14:23 15:23 15:53 16:23 16:53 17:23 18:23 19:23', '9:23 10:23 11:28 12:28 13:23-19:23/60', [['A1', 0], ['I1', 5], ['ZX1', 11], ['Z4', 32, 5]]]] },
+  { ref: '', name: 'Skibus', alle: 'alle 10 Minuten, mittags alle 20', gratis: 'mit Skipass gratis', fahrt: [
+    ['8:51-11:31/10 11:51-14:51/20 15:01-16:51/10', null, [['ZX1', 0], ['I1', 9]]], ['9:00-11:20/10 11:40-14:40/20 14:50-17:00/10', null, [['I1', 0], ['ZX1', 8]]]] },
+  { ref: '71', name: 'Bus 71', alle: 'alle 15 Minuten, mittags alle 30', gratis: 'mit Skipass gratis', fahrt: [
+    ['8:21-10:51/15 11:26 11:51 12:26 12:51 13:21-14:21/30 14:36-16:51/15', null, [['Z4', 0], ['Z7', 5]]], ['8:40-10:40/15 11:10-14:10/30 14:25-17:10/15', null, [['Z7', 0], ['Z4', 4]]]] },
+  { ref: 'D', name: 'Dorfbus', alle: 'alle 20 Minuten', gratis: 'gratis', fahrt: [['8:30-17:10/20', null, [['KMK', 0], ['KL1', 12]]], ['8:42-17:22/20', null, [['KL1', 0], ['KMK', 4]]]] }
+];
+// "8:08-9:08/15 11:38" -> alle Abfahrten in Minuten
+const takt = s => s.split(' ').flatMap(x => { const [v, n] = x.split('/'), [a, b] = v.split('-').map(hm); return b ? Array.from({ length: Math.floor((b - a) / n) + 1 }, (_, i) => a + i * n) : [a] });
+// Wochenende oder Feiertag in Salzburg im Winter. Am 24. und 31.12. gilt der Samstagsfahrplan
+const feiertag = d => d.getDay() % 6 == 0 || ['12-8', '12-24', '12-25', '12-26', '12-31', '1-1', '1-6'].includes(d.getMonth() + 1 + '-' + d.getDate()) || d.toLocaleDateString('sv') == '2027-03-29';
+// Nächste Abfahrt einer Busverbindung ab der Minute t, samt Fußweg zur Haltestelle. undefined, wenn heute keiner mehr fährt
+const abfahrt = (e, t, o = {}) => (o.frei ? e.zf : e.zt).find(x => x >= t + e.fuss + 1);
 
 // ---------- Kosten ----------
 /* o = { lvl: 1..3, pace: Faktor, wait: Sekunden Anstehen, shut(kante): true = gesperrt, open(lift): [auf, zu] Minuten oder null,
          pref: Set Pistenschlüssel, treu: eine Piste, die ganz gefahren werden soll, avoid: Set, rate: {}, t0: Startzeit in Minuten, buf: Puffer in Minuten } */
 const secs = (e, o) => e.k == 'b' ? e.t + 600 : e.k == 'l' || e.k == 'd' ? e.t + (o.wait ?? 180) : e.k == 'p' ? e.t * (o.pace || 1) : e.t;
 function cost(e, o) {
-  const t = secs(e, o); if (e.k == 'b') return t * 2 + 2400; if (e.k == 'w') return t * 1.7 + 4; if (e.k == 'l') return t + 60; if (e.k == 'd') return t * 1.6 + 420;
+  const t = secs(e, o); if (e.k == 'b') return t * 2 + 2400 + (e.s.teuer || 0); if (e.k == 'w') return t * 1.7 + 4; if (e.k == 'l') return t + 60; if (e.k == 'd') return t * 1.6 + 420;
   const d = e.s.d, lvl = o.lvl || 2; let c = t; if (d == 4) c = t * 40 + 200; else if (d > lvl + 1) c = t * 40 + 300; else if (d > lvl) c = t * 9 + e.L * .6; if (o.treu) return e.s.key == o.treu ? t * .15 : c * 3 + e.L * .3;
   if (o.pref?.has(e.s.key)) c *= .45; if (o.avoid?.has(e.s.key)) c *= 2.2; const r = o.rate?.[e.s.key]; if (r) c *= 1 + (3 - r) * .09; return c;
 }
@@ -111,7 +140,7 @@ function starts(g, p, r = 260) {
 function find(g, from, goal, o = {}) { return from.n !== undefined ? search(g, from, goal, o) : search(g, from, goal, o) || search(g, from, goal, { ...o, reach: 800 }) }
 function search(g, from, goal, o) {
   const goals = goal instanceof Map ? goal : new Map((goal instanceof Set ? [...goal] : [goal]).map(i => [i, 0]));
-  const n = g.N.length, D = new Float64Array(n).fill(Infinity), T = new Float64Array(n), B = new Array(n), K = new Array(n), h = new Heap(), done = new Uint8Array(n);
+  const n = g.N.length, D = new Float64Array(n).fill(Infinity), T = new Float64Array(n), B = new Array(n), K = new Array(n), W = new Map(), h = new Heap(), done = new Uint8Array(n);
   const st = from.n !== undefined ? [[0, from.n, 0]] : starts(g, from, o.reach || 260); if (!st.length) return null;
   const t0 = o.t0 ?? 0; for (const [c, i, q] of st) if (c < D[i]) { D[i] = c; T[i] = q / 1.2; h.push(c, i) }
   let best = null, bc = Infinity;
@@ -119,13 +148,14 @@ function search(g, from, goal, o) {
     const [c, i] = h.pop(); if (c > D[i] || done[i]) continue; done[i] = 1; if (c >= bc) break;
     if (goals.has(i)) { const x = c + goals.get(i); if (x < bc) { bc = x; best = i } }
     for (const e of g.E[i]) {
-      if (done[e.to] || o.shut?.(e)) continue; let w = 0;
-      if (o.open && (e.k == 'l' || e.k == 'd' || e.k == 'b')) { const h2 = e.s.hours || o.open(e.s), now = t0 + T[i] / 60; if (h2) { if (now + (o.wait ?? 180) / 60 > endH(h2, e.k) - (o.buf ?? 0)) continue; if (now < h2[0]) w = (h2[0] - now) * 60 } }
+      if (done[e.to] || o.shut?.(e)) continue; let w = 0, bus = null;
+      if (e.zt) { if (o.open) { const now = t0 + T[i] / 60; bus = abfahrt(e, now, o); if (bus === undefined) continue; w = (bus - now) * 60 - 600 } }   // echte Wartezeit statt der pauschalen zehn Minuten
+      else if (o.open && (e.k == 'l' || e.k == 'd' || e.k == 'b')) { const h2 = e.s.hours || o.open(e.s), now = t0 + T[i] / 60; if (h2) { if (now + (o.wait ?? 180) / 60 > endH(h2, e.k) - (o.buf ?? 0)) continue; if (now < h2[0]) w = (h2[0] - now) * 60 } }
       const key = e.k == 'p' ? e.s.key || K[i] : e.k == 'w' ? K[i] : ''; if (e.k == 'p' && K[i] && key != K[i]) w += SWAP;   // jeder Pistenwechsel ist eine Ansage: lieber auf einer Piste bleiben
-      const x = c + cost(e, o) + w; if (x < D[e.to]) { D[e.to] = x; T[e.to] = T[i] + secs(e, o) + (e.k == 'p' && K[i] && key != K[i] ? w - SWAP : w); B[e.to] = e; K[e.to] = key; h.push(x, e.to) }
+      const x = c + cost(e, o) + w; if (x < D[e.to]) { D[e.to] = x; T[e.to] = T[i] + secs(e, o) + (e.k == 'p' && K[i] && key != K[i] ? w - SWAP : w); B[e.to] = e; K[e.to] = key; if (bus != null) W.set(e.to, bus); h.push(x, e.to) }
     }
   }
-  if (best == null) return null; const edges = []; let i = best; while (B[i]) { edges.unshift(B[i]); i = B[i].from }
+  if (best == null) return null; const edges = []; let i = best; while (B[i]) { const e = B[i]; edges.unshift(e.zt && W.has(i) ? { ...e, ab: W.get(i) } : e); i = e.from }
   return { edges, start: i, end: best, time: T[best], cost: bc };
 }
 // Ein Lift, der zwei Berge fast eben verbindet, darf von beiden Seiten genommen werden (Reckmoos Nord I)
@@ -170,7 +200,7 @@ function tree(g, from, o = {}) {
   return { D, T, path: i => { if (D[i] == Infinity) return null; const p = []; while (B[i]) { p.unshift(B[i]); i = B[i].from } return p } };
 }
 /* Späteste Abfahrtszeit je Knoten (Minuten), damit das Ziel bis `end` erreicht wird und jeder Lift noch läuft.
-   Rechnet vom Ziel rückwärts. -Infinity heißt: von dort kommt man heute nicht mehr hin. */
+   o.ski: nach dieser Minute fährt man nicht mehr Ski, nur noch Bus. Rechnet vom Ziel rückwärts. -Infinity heißt: von dort kommt man heute nicht mehr hin. */
 function latest(g, goal, end, o = {}) {
   const goals = goal instanceof Map ? goal : new Map([[goal, 0]]), n = g.N.length, L = new Float64Array(n).fill(-Infinity), h = new Heap();
   for (const [i, x] of goals) { L[i] = end - x / 60; h.push(-L[i], i) }
@@ -178,7 +208,9 @@ function latest(g, goal, end, o = {}) {
     const [k, i] = h.pop(); if (-k < L[i]) continue;
     for (const e of g.R[i]) {
       if (o.shut?.(e)) continue; if (e.k == 'p' && (e.s.d == 4 || e.s.d > (o.lvl || 2))) continue;
-      let t = L[i] - secs(e, o) / 60; if (e.k == 'l' || e.k == 'd' || e.k == 'b') { const w = e.s.hours || o.open?.(e.s); if (w) t = Math.min(t, endH(w, e.k) - (o.buf ?? 0) - (o.wait ?? 180) / 60) }
+      let t = (o.ski && e.k != 'b' && e.k != 'w' ? Math.min(L[i], o.ski) : L[i]) - secs(e, o) / 60;
+      if (e.zt) { const z = o.frei ? e.zf : e.zt, a = z.findLast(x => x <= L[i] - e.t / 60); if (a == null) continue; t = a - e.fuss - 1 - (a == z.at(-1) ? o.buf ?? 0 : 0) }
+      else if (e.k == 'l' || e.k == 'd' || e.k == 'b') { const w = e.s.hours || o.open?.(e.s); if (w) t = Math.min(t, endH(w, e.k) - (o.buf ?? 0) - (o.wait ?? 180) / 60) }
       if (t > L[e.from]) { L[e.from] = t; h.push(-t, e.from) }
     }
   }
@@ -187,7 +219,7 @@ function latest(g, goal, end, o = {}) {
 
 // ---------- Wegbeschreibung ----------
 const DNAME = ['', 'blau', 'rot', 'schwarz', 'Skiroute'];
-const label = s => { if (!s) return ''; if (s.t == 'l') return s.ref && !/^[ZK]/.test(s.ref) ? s.ref + ' ' + s.name : s.name; return s.ref ? 'Piste ' + s.ref : s.name || 'Verbindung' };
+const label = s => { if (!s) return ''; if (s.t == 'b') return s.name; if (s.t == 'l') return s.ref && !/^[ZK]/.test(s.ref) ? s.ref + ' ' + s.name : s.name; return s.ref ? 'Piste ' + s.ref : s.name || 'Verbindung' };
 function legs(g, r) {
   if (!r) return []; let o = [];
   for (const e of r.edges) {
@@ -223,9 +255,10 @@ function legs(g, r) {
   return o;
 }
 function dirWord(l) { const t = l.turn; if (t > 130 || t < -130) return 'scharf ' + (t > 0 ? 'rechts' : 'links'); if (t > 32) return 'rechts'; if (t < -32) return 'links'; if (l.fork) return l.fork < 0 ? 'links halten' : 'rechts halten'; return 'geradeaus' }
+const mitBus = s => /^Bus/.test(s.name) ? 'Mit ' + s.name : 'Mit dem ' + s.name;
 // Text einer Etappe: gesprochen (say) und kurz (short)
 function say(l) {
-  if (l.k == 'w') return `${km(l.L)} zum Anschluss`; if (l.k == 'l') return `Mit ${label(l.s)} hochfahren`; if (l.k == 'd') return `Mit ${label(l.s)} hinunterfahren`; if (l.k == 'b') return `Mit dem Skibus zu ${label(l.e[0].to2)}`;
+  if (l.k == 'w') return `${km(l.L)} zum Anschluss`; if (l.k == 'l') return `Mit ${label(l.s)} hochfahren`; if (l.k == 'd') return `Mit ${label(l.s)} hinunterfahren`; if (l.k == 'b') return `${mitBus(l.s)} zu ${label(l.e[0].to2)}`;
   const w = dirWord(l), b = l.id == 'p~' ? 'die Verbindung' : label(l.s) + (l.s.ref ? '' : ''); return `${w[0].toUpperCase() + w.slice(1)} auf ${b}, ${km(l.L)}`;
 }
 // Liftnummer -> Lift
@@ -234,4 +267,4 @@ const runName = r => (r.ref ? 'Piste ' + r.ref : r.name) + ({ Z: ' (Schmitten)',
 // Projektion eines Punktes auf eine Linie: [Abstand, Strecke bis dort, Höhe, Segment]
 function onLine(p, w) { let b = [1e9, 0, 0, 0], s = 0; for (let i = 1; i < w.length; i++) { const a = w[i - 1], c = w[i], x = c[0] - a[0], y = c[1] - a[1], L = Math.hypot(x, y), t = L ? Math.max(0, Math.min(1, ((p[0] - a[0]) * x + (p[1] - a[1]) * y) / (L * L))) : 0, q = Math.hypot(p[0] - a[0] - t * x, p[1] - a[1] - t * y); if (q < b[0]) b = [q, s + t * L, (a[2] ?? 0) + t * ((c[2] ?? 0) - (a[2] ?? 0)), i]; s += L } return b }
 
-if (typeof module != 'undefined') module.exports = { LAT0, LON0, KX, KY, xy, ll, dist, bear, turnOf, norm, hm, mh, km, dur, decode, pkey, regOf, endH, build, find, plan, planRest, zug, quer, starts, approach, tree, latest, legs, say, dirWord, label, liftBy, runName, onLine, secs, cost, Heap, DNAME };
+if (typeof module != 'undefined') module.exports = { LINIEN, takt, feiertag, abfahrt, mitBus, LAT0, LON0, KX, KY, xy, ll, dist, bear, turnOf, norm, hm, mh, km, dur, decode, pkey, regOf, endH, build, find, plan, planRest, zug, quer, starts, approach, tree, latest, legs, say, dirWord, label, liftBy, runName, onLine, secs, cost, Heap, DNAME };

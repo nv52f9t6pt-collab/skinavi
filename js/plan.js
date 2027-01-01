@@ -8,16 +8,19 @@ function goalNear(g, p, r = 420) {
   for (const [q, i] of a) { if (q > lim) break; const up = p[2] == null ? 0 : p[2] - g.N[i][2]; if (up > 25 && q > 40) continue; m.set(i, q / 1.05 + Math.max(0, up) * 6) } if (!m.size) for (const [q, i] of a.slice(0, 6)) m.set(i, q / .8); return m;
 }
 /* Umkehrzeit: späteste Uhrzeit, zu der man hier Richtung Ziel losfahren muss.
-   home: Map aus goalNear. Rechnet ohne Skibus. buf = Minuten Reserve vor jedem Liftschluss */
+   home: Map aus goalNear. Zählt nur Lifte und Pisten. Führt von einem Ort auf Ski gar nichts zum Ziel, etwa aus einem anderen Skigebiet, zählen die Busse mit.
+   buf = Minuten Reserve vor jedem Liftschluss */
 class Home {
-  constructor(g, home, o, end = 17 * 60) { this.g = g; this.o = o; this.L = latest(g, home, end, { ...o, shut: e => e.k == 'b' || o.shut?.(e) }) }
+  constructor(g, home, o, end = 17 * 60) { this.g = g; this.o = o; this.L = latest(g, home, end, { ...o, shut: e => e.k == 'b' || o.shut?.(e) }); this.B = latest(g, home, 19 * 60, { ...o, ski: end }) }
   // Standort -> Minuten seit Mitternacht oder null, wenn es nicht (mehr) geht
-  at(p) { let best = -Infinity; for (const r of [320, 800]) { for (const [c, i] of starts(this.g, p, r)) { const x = this.L[i] - c / 60; if (x > best) best = x } if (best > -Infinity) break } return best == -Infinity ? null : best }
-  node(i) { return this.L[i] == -Infinity ? null : this.L[i] }
+  at(p) { const f = L => { let best = -Infinity; for (const r of [320, 800]) { for (const [c, i] of starts(this.g, p, r)) { const x = L[i] - c / 60; if (x > best) best = x } if (best > -Infinity) break } return best }; const a = f(this.L), x = a > -Infinity ? a : f(this.B); return x == -Infinity ? null : x }
+  node(i) { const x = this.L[i] > -Infinity ? this.L[i] : this.B[i]; return x == -Infinity ? null : x }
+  // Braucht der Rückweg von hier einen Bus?
+  bus(i) { return this.L[i] == -Infinity && this.B[i] > -Infinity }
 }
 
 // Orte im Tal mit Straße und Bus: Talstation, Ort, Tal (G Glemmtal, L Leogang, F Fieberbrunn, K Kaprun)
-const TAL = [['A1', 'Saalbach', 'G'], ['H1', 'Saalbach', 'G'], ['B3', 'Hinterglemm', 'G'], ['D1', 'Hinterglemm', 'G'], ['C1', 'Hinterglemm', 'G'], ['I1', 'Vorderglemm', 'G'], ['ZX1', 'Viehhofen', 'G'], ['L1', 'Leogang', 'L'], ['F1', 'Fieberbrunn', 'F'], ['KGJ1', 'Kaprun, Talstation Kitzsteinhorn', 'K'], ['KMK', 'Kaprun', 'K']];
+const TAL = [['A1', 'Saalbach', 'G'], ['H1', 'Saalbach', 'G'], ['B3', 'Hinterglemm', 'G'], ['D1', 'Hinterglemm', 'G'], ['C1', 'Hinterglemm', 'G'], ['I1', 'Vorderglemm', 'G'], ['ZX1', 'Viehhofen', 'G'], ['L1', 'Leogang', 'L'], ['F1', 'Fieberbrunn', 'F'], ['KGJ1', 'Kaprun, Talstation Kitzsteinhorn', 'K'], ['KMK', 'Kaprun', 'K'], ['Z1', 'Schüttdorf', 'Z'], ['Z4', 'Zell am See', 'Z'], ['Z7', 'Zell am See, Talstation Schmittenhöhebahn', 'Z']];
 const talOrte = data => TAL.map(([r, ort, tal]) => ({ l: liftBy(data, r), ort, tal })).filter(x => x.l);
 // In welchem Tal liegt ein Punkt? Nächste Talstation
 const talVon = (data, p) => talOrte(data).filter(x => regOf(x.l.p[0]) == regOf(p)).map(x => [dist(x.l.p[0], p), x]).sort((a, b) => a[0] - b[0])[0]?.[1] || null;
@@ -29,7 +32,7 @@ function insTal(g, data, from, autoP, o) {
 
 const STYLES = { genuss: { name: 'Gemütlich', d: [0, 1.15, 1, .15, 0], steep: 0 }, sport: { name: 'Sportlich', d: [0, .55, 1.2, 1.3, 0], steep: 1 }, neu: { name: 'Neue Pisten', d: [0, 1, 1.1, .7, 0], neu: 1 }, best: { name: 'Lieblingspisten', d: [0, 1, 1, .8, 0], best: 1 } };
 class Planner {
-  constructor(data, g, o) { this.data = data; this.g = g; this.o = o; this.P = new Map(); this.lifts = data.lifts.filter(l => o.reg == 'K' ? l.reg == 'K' && l.len > 550 && !/^(KGB|KGS|KL\d)$/.test(l.ref) && !o.shut?.({ k: 'l', s: l }) : l.reg == 'S' && l.ref && (l.len > 550 || /^(B3|G3|E1|G2)$/.test(l.ref)) && !/^(A7|A8|A11|A12|F6|F7|F3|F4|L8|L10|D4)$/.test(l.ref) && !o.shut?.({ k: 'l', s: l })) }
+  constructor(data, g, o) { this.data = data; this.g = g; this.o = o; this.P = new Map(); this.lifts = data.lifts.filter(l => o.reg == 'K' ? l.reg == 'K' && l.len > 550 && !/^(KGB|KGS|KL\d)$/.test(l.ref) && !o.shut?.({ k: 'l', s: l }) : l.reg == 'Z' ? l.len > 550 && l.ref != 'Z26' && !o.shut?.({ k: 'l', s: l }) : l.reg == 'S' && l.ref && (l.len > 550 || /^(B3|G3|E1|G2)$/.test(l.ref)) && !/^(A7|A8|A11|A12|F6|F7|F3|F4|L8|L10|D4)$/.test(l.ref) && !o.shut?.({ k: 'l', s: l })) }
   // Abfahrten von einem Knoten zu allen Talstationen, nur auf Ski
   from(n) {
     let r = this.P.get(n); if (r) return r; const g = this.g, T = tree(g, n, { ...this.o, nolift: true, max: 40 * 60 }); r = [];
