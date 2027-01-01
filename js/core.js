@@ -96,7 +96,7 @@ function build(data) {
 const secs = (e, o) => e.k == 'b' ? e.t + 600 : e.k == 'l' || e.k == 'd' ? e.t + (o.wait ?? 180) : e.k == 'p' ? e.t * (o.pace || 1) : e.t;
 function cost(e, o) {
   const t = secs(e, o); if (e.k == 'b') return t * 2 + 2400; if (e.k == 'w') return t * 1.7 + 4; if (e.k == 'l') return t + 60; if (e.k == 'd') return t * 1.6 + 420;
-  const d = e.s.d, lvl = o.lvl || 2; let c = t; if (d == 4) c = t * 40 + 200; else if (d > lvl + 1 && e.s.reg == 'K') c = t * 40 + 300; else if (d > lvl) c = t * 9 + e.L * .6; if (o.treu) return e.s.key == o.treu ? t * .15 : c * 3 + e.L * .3;
+  const d = e.s.d, lvl = o.lvl || 2; let c = t; if (d == 4) c = t * 40 + 200; else if (d > lvl + 1) c = t * 40 + 300; else if (d > lvl) c = t * 9 + e.L * .6; if (o.treu) return e.s.key == o.treu ? t * .15 : c * 3 + e.L * .3;
   if (o.pref?.has(e.s.key)) c *= .45; if (o.avoid?.has(e.s.key)) c *= 2.2; const r = o.rate?.[e.s.key]; if (r) c *= 1 + (3 - r) * .09; return c;
 }
 const SWAP = 40;                                                     // Sekunden, die ein Pistenwechsel in der Suche kostet
