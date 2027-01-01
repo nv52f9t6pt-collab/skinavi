@@ -25,7 +25,7 @@ const btn = (ic, text, f, cls = '', name) => el('button.btn' + (cls ? '.' + cls.
 // Link, der wie ein Knopf aussieht. Webseiten öffnen neben der App
 const link2 = (ic, text, href, cls = '') => el('a.btn' + (cls ? '.' + cls : ''), { href, ...(href.startsWith('http') ? { target: '_blank', rel: 'noopener' } : {}) }, icon(ic, 21), el('span', text));
 // Schilder: Piste als farbige Pille, Lift als dunkles Schild
-const sign = (s, big) => { if (!s) return ''; const c = big ? '.big' : ''; if (s.t == 'b') return el('i.sch.lift' + c, icon('bus', big ? 26 : 16)); if (s.t == 'l') return el('i.sch.lift' + c, s.ref && !/^Z/.test(s.ref) ? s.ref : 'Z'); return s.ref ? el('i.sch.d' + s.d + c, s.ref) : el('i.sch.d' + (s.con ? 0 : s.d) + c, s.name ? s.name.slice(0, 1).toUpperCase() : '·') };
+const sign = (s, big) => { if (!s) return ''; const c = big ? '.big' : ''; if (s.t == 'b') return el('i.sch.lift' + c, icon('bus', big ? 26 : 16)); if (s.t == 'l') return el('i.sch.lift' + c, s.sh || (s.ref && !/^Z/.test(s.ref) ? s.ref : 'Z')); return s.ref ? el('i.sch.d' + s.d + c, s.ref) : el('i.sch.d' + (s.con ? 0 : s.d) + c, s.name ? s.name.slice(0, 1).toUpperCase() : '·') };
 const stars = (key, val, f) => el('span.sterne', { role: 'group', 'aria-label': 'Bewertung' }, [1, 2, 3, 4, 5].map(i => el('button' + (i <= val ? '.an' : ''), { type: 'button', 'aria-label': i + ' Sterne', onclick: e => { e.stopPropagation(); f(i == val ? 0 : i) } }, '★')));
 const kv = (v, l, cls = '') => el('div.kv' + (cls ? '.' + cls : ''), el('b', v), el('span', l));
 const chips = (a, sel, f, cls = '') => el('div.chips' + (cls ? '.' + cls : ''), a.map(([v, t]) => el('button.chip' + (v === sel ? '.an' : ''), { type: 'button', 'aria-pressed': String(v === sel), onclick: () => f(v) }, t)));

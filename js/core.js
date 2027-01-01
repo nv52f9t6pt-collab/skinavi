@@ -26,10 +26,15 @@ function decode(json) {
     if (r) { r.len += s.len; r.d = Math.max(r.d, s.off ? s.d : Math.min(s.d, r.off ? r.d : s.d)); r.parts.push(s); r.hi = Math.max(r.hi, s.p[0][2]); r.lo = Math.min(r.lo, s.p.at(-1)[2]) }
     else runs.set(s.key, { key: s.key, ref: s.ref, name: s.name, d: s.d, off: s.off, reg: s.reg, len: s.len, parts: [s], hi: s.p[0][2], lo: s.p.at(-1)[2] });
   }
-  return { lifts, pistes, pois, runs, off: json.off || {}, stand: json.stand };
+  return { lifts, pistes, pois, runs, off: json.off || {}, stand: json.stand, standK: json.standK || json.stand };
 }
-// Schlüssel der Bewertungen, unverändert aus der ersten Fassung: Nummer oder Name, Z für die Schmittenhöhe
-function pkey(s, p0) { if (!s.ref && !s.name) return ''; const z = p0[0] > 3000 && p0[1] > 4400; return norm(s.ref || s.name) + (z ? 'Z' : '') }
+// Schlüssel der Bewertungen, unverändert aus der ersten Fassung: Nummer oder Name, Z für die Schmittenhöhe, K für Kitzsteinhorn und Maiskogel
+function pkey(s, p0) { if (!s.ref && !s.name) return ''; if (s.reg == 'K') return norm(s.ref || s.name) + 'K'; const z = p0[0] > 3000 && p0[1] > 4400; return norm(s.ref || s.name) + (z ? 'Z' : '') }
+
+// Kitzsteinhorn und Maiskogel liegen südlich von allem anderen und sind mit dem Rest weder durch Lift noch Piste verbunden
+const regOf = p => p[1] > 12500 ? 'K' : 'S';
+// Letzte Fahrt: bergab (h[2]) fahren manche Bahnen länger als bergauf (h[1])
+const endH = (h, k) => k == 'd' && h[2] || h[1];
 
 class Heap {
   constructor() { this.k = []; this.v = [] }
@@ -91,7 +96,7 @@ function build(data) {
 const secs = (e, o) => e.k == 'b' ? e.t + 600 : e.k == 'l' || e.k == 'd' ? e.t + (o.wait ?? 180) : e.k == 'p' ? e.t * (o.pace || 1) : e.t;
 function cost(e, o) {
   const t = secs(e, o); if (e.k == 'b') return t * 2 + 2400; if (e.k == 'w') return t * 1.7 + 4; if (e.k == 'l') return t + 60; if (e.k == 'd') return t * 1.6 + 420;
-  const d = e.s.d, lvl = o.lvl || 2; let c = t; if (d == 4) c = t * 40 + 200; else if (d > lvl) c = t * 9 + e.L * .6; if (o.treu) return e.s.key == o.treu ? t * .15 : c * 3 + e.L * .3;
+  const d = e.s.d, lvl = o.lvl || 2; let c = t; if (d == 4) c = t * 40 + 200; else if (d > lvl + 1 && e.s.reg == 'K') c = t * 40 + 300; else if (d > lvl) c = t * 9 + e.L * .6; if (o.treu) return e.s.key == o.treu ? t * .15 : c * 3 + e.L * .3;
   if (o.pref?.has(e.s.key)) c *= .45; if (o.avoid?.has(e.s.key)) c *= 2.2; const r = o.rate?.[e.s.key]; if (r) c *= 1 + (3 - r) * .09; return c;
 }
 const SWAP = 40;                                                     // Sekunden, die ein Pistenwechsel in der Suche kostet
@@ -115,7 +120,7 @@ function search(g, from, goal, o) {
     if (goals.has(i)) { const x = c + goals.get(i); if (x < bc) { bc = x; best = i } }
     for (const e of g.E[i]) {
       if (done[e.to] || o.shut?.(e)) continue; let w = 0;
-      if (o.open && (e.k == 'l' || e.k == 'd' || e.k == 'b')) { const h2 = e.s.hours || o.open(e.s), now = t0 + T[i] / 60; if (h2) { if (now + (o.wait ?? 180) / 60 > h2[1] - (o.buf ?? 0)) continue; if (now < h2[0]) w = (h2[0] - now) * 60 } }
+      if (o.open && (e.k == 'l' || e.k == 'd' || e.k == 'b')) { const h2 = e.s.hours || o.open(e.s), now = t0 + T[i] / 60; if (h2) { if (now + (o.wait ?? 180) / 60 > endH(h2, e.k) - (o.buf ?? 0)) continue; if (now < h2[0]) w = (h2[0] - now) * 60 } }
       const key = e.k == 'p' ? e.s.key || K[i] : e.k == 'w' ? K[i] : ''; if (e.k == 'p' && K[i] && key != K[i]) w += SWAP;   // jeder Pistenwechsel ist eine Ansage: lieber auf einer Piste bleiben
       const x = c + cost(e, o) + w; if (x < D[e.to]) { D[e.to] = x; T[e.to] = T[i] + secs(e, o) + (e.k == 'p' && K[i] && key != K[i] ? w - SWAP : w); B[e.to] = e; K[e.to] = key; h.push(x, e.to) }
     }
@@ -173,7 +178,7 @@ function latest(g, goal, end, o = {}) {
     const [k, i] = h.pop(); if (-k < L[i]) continue;
     for (const e of g.R[i]) {
       if (o.shut?.(e)) continue; if (e.k == 'p' && (e.s.d == 4 || e.s.d > (o.lvl || 2))) continue;
-      let t = L[i] - secs(e, o) / 60; if (e.k == 'l' || e.k == 'd' || e.k == 'b') { const w = e.s.hours || o.open?.(e.s); if (w) t = Math.min(t, w[1] - (o.buf ?? 0) - (o.wait ?? 180) / 60) }
+      let t = L[i] - secs(e, o) / 60; if (e.k == 'l' || e.k == 'd' || e.k == 'b') { const w = e.s.hours || o.open?.(e.s); if (w) t = Math.min(t, endH(w, e.k) - (o.buf ?? 0) - (o.wait ?? 180) / 60) }
       if (t > L[e.from]) { L[e.from] = t; h.push(-t, e.from) }
     }
   }
@@ -182,7 +187,7 @@ function latest(g, goal, end, o = {}) {
 
 // ---------- Wegbeschreibung ----------
 const DNAME = ['', 'blau', 'rot', 'schwarz', 'Skiroute'];
-const label = s => { if (!s) return ''; if (s.t == 'l') return s.ref && !/^Z/.test(s.ref) ? s.ref + ' ' + s.name : s.name; return s.ref ? 'Piste ' + s.ref : s.name || 'Verbindung' };
+const label = s => { if (!s) return ''; if (s.t == 'l') return s.ref && !/^[ZK]/.test(s.ref) ? s.ref + ' ' + s.name : s.name; return s.ref ? 'Piste ' + s.ref : s.name || 'Verbindung' };
 function legs(g, r) {
   if (!r) return []; let o = [];
   for (const e of r.edges) {
@@ -225,8 +230,8 @@ function say(l) {
 }
 // Liftnummer -> Lift
 const liftBy = (data, ref) => data.lifts.find(l => l.ref.toLowerCase() == String(ref).toLowerCase()) || null;
-const runName = r => (r.ref ? 'Piste ' + r.ref : r.name) + (r.reg == 'Z' ? ' (Schmitten)' : '');
+const runName = r => (r.ref ? 'Piste ' + r.ref : r.name) + ({ Z: ' (Schmitten)', K: parseInt(r.ref) >= 30 ? ' (Kaprun)' : ' (Kitzsteinhorn)' }[r.reg] || '');
 // Projektion eines Punktes auf eine Linie: [Abstand, Strecke bis dort, Höhe, Segment]
 function onLine(p, w) { let b = [1e9, 0, 0, 0], s = 0; for (let i = 1; i < w.length; i++) { const a = w[i - 1], c = w[i], x = c[0] - a[0], y = c[1] - a[1], L = Math.hypot(x, y), t = L ? Math.max(0, Math.min(1, ((p[0] - a[0]) * x + (p[1] - a[1]) * y) / (L * L))) : 0, q = Math.hypot(p[0] - a[0] - t * x, p[1] - a[1] - t * y); if (q < b[0]) b = [q, s + t * L, (a[2] ?? 0) + t * ((c[2] ?? 0) - (a[2] ?? 0)), i]; s += L } return b }
 
-if (typeof module != 'undefined') module.exports = { LAT0, LON0, KX, KY, xy, ll, dist, bear, turnOf, norm, hm, mh, km, dur, decode, pkey, build, find, plan, planRest, zug, quer, starts, approach, tree, latest, legs, say, dirWord, label, liftBy, runName, onLine, secs, cost, Heap, DNAME };
+if (typeof module != 'undefined') module.exports = { LAT0, LON0, KX, KY, xy, ll, dist, bear, turnOf, norm, hm, mh, km, dur, decode, pkey, regOf, endH, build, find, plan, planRest, zug, quer, starts, approach, tree, latest, legs, say, dirWord, label, liftBy, runName, onLine, secs, cost, Heap, DNAME };

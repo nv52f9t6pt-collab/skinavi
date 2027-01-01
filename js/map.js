@@ -63,7 +63,7 @@ class Karte {
   // Sperren und Betrieb einfärben: 1 offen, 0 zu, null unbekannt
   status(lift, run, hut) {
     if (!this.m?.getSource('piste')) return; const m = this.m; m.getSource('piste').setData(fc(this.data.pistes.filter(s => !s.area).map(s => feat('LineString', s.p.map(lo), { i: s.i, d: s.con && !s.ref ? 0 : s.d, ref: s.ref || '', z: run(s) === 0 ? 1 : 0, two: s.two || s.con ? 1 : 0 }))));
-    const L = this.data.lifts; m.getSource('lift').setData(fc(L.map(l => feat('LineString', l.p.map(lo), { i: l.i, z: lift(l) === 0 ? 1 : 0 })))); m.getSource('liftp').setData(fc(L.filter(l => l.ref && !/^ZX?/.test(l.ref) || l.len > 900).map(l => { const p = at(l.p, l.len * .5); const q = onMid(l); return feat('Point', lo(q), { i: l.i, ref: /^Z/.test(l.ref) ? l.name.slice(0, 12) : l.ref, o: lift(l) === 0 ? 0 : 1, q: -l.len }) })));
+    const L = this.data.lifts; m.getSource('lift').setData(fc(L.map(l => feat('LineString', l.p.map(lo), { i: l.i, z: lift(l) === 0 ? 1 : 0 })))); m.getSource('liftp').setData(fc(L.filter(l => l.ref && !/^ZX?/.test(l.ref) || l.len > 900).map(l => { const p = at(l.p, l.len * .5); const q = onMid(l); return feat('Point', lo(q), { i: l.i, ref: l.sh || (/^Z/.test(l.ref) ? l.name.slice(0, 12) : l.ref), o: lift(l) === 0 ? 0 : 1, q: -l.len }) })));
     m.getSource('poi').setData(fc(this.data.pois.map(o => feat('Point', lo(o.p), { k: o.k, n: o.k == 'peak' && o.z ? `${o.n}\n${o.z} m` : o.n || '', st: o.k == 'hut' && hut(o) === 0 ? 0 : 1, i: o.i }))));
   }
   layer(n) { if (!this.ok) return; for (const k of ['winter', 'relief', 'luft']) this.m.setLayoutProperty(k, 'visibility', k == n ? 'visible' : 'none'); this.m.setLayoutProperty('kuehl', 'visibility', n == 'winter' ? 'visible' : 'none') }
@@ -94,7 +94,7 @@ const onMid = l => { const m = l.len * .5; let s = 0; for (let i = 1; i < l.p.le
 // Alle Kacheln, die man auf den Pisten braucht. z bis 14 flächig, darüber nur entlang von Pisten und Liften
 function tileList(data, layer = 'winter', zMax = 17) {
   const S = new Set(), T = (la, lon, z) => { const n = 2 ** z, r = la * Math.PI / 180; return [Math.floor((lon + 180) / 360 * n), Math.floor((1 - Math.asinh(Math.tan(r)) / Math.PI) / 2 * n)] };
-  for (let z = 9; z <= 13; z++) { const [x0, y0] = T(47.46, 12.5, z), [x1, y1] = T(47.29, 12.83, z); for (let x = x0; x <= x1; x++)for (let y = y0; y <= y1; y++)S.add(z + '/' + y + '/' + x) }
-  for (let z = 14; z <= zMax; z++) for (const w of [...data.pistes, ...data.lifts]) { if (w.reg == 'Z' && z > 15) continue; for (let i = 0; i < w.p.length; i++) { const [la, lon] = ll(w.p[i]), [x, y] = T(la, lon, z), e = z < 16 ? 1 : 0; for (let a = -e; a <= e; a++)for (let b = -e; b <= e; b++)S.add(z + '/' + (y + b) + '/' + (x + a)) } }
+  for (let z = 9; z <= 13; z++) for (const [n, w, s, e] of [[47.46, 12.5, 47.29, 12.83], [47.285, 12.66, 47.185, 12.775]]) { const [x0, y0] = T(n, w, z), [x1, y1] = T(s, e, z); for (let x = x0; x <= x1; x++)for (let y = y0; y <= y1; y++)S.add(z + '/' + y + '/' + x) }
+  for (let z = 14; z <= zMax; z++) for (const w of [...data.pistes, ...data.lifts]) { if (w.reg == 'Z' && z > 15 || w.reg == 'K' && z > 16) continue; for (let i = 0; i < w.p.length; i++) { const [la, lon] = ll(w.p[i]), [x, y] = T(la, lon, z), e = z < 16 ? 1 : 0; for (let a = -e; a <= e; a++)for (let b = -e; b <= e; b++)S.add(z + '/' + (y + b) + '/' + (x + a)) } }
   return [...S].map(k => { const [z, y, x] = k.split('/'); return TILES[layer].replace('{z}', z).replace('{y}', y).replace('{x}', x) });
 }

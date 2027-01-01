@@ -1,6 +1,6 @@
 # Skinavi
 
-Pisten-Navigation für den Skicircus Saalbach Hinterglemm Leogang Fieberbrunn als Web-App fürs iPhone.
+Pisten-Navigation für den Skicircus Saalbach Hinterglemm Leogang Fieberbrunn und für Kitzsteinhorn und Maiskogel in Kaprun, als Web-App fürs iPhone.
 
 - App: https://nv52f9t6pt-collab.github.io/skinavi/
 - Aufs iPhone: in Safari öffnen, Teilen, „Zum Home-Bildschirm“.
@@ -29,13 +29,14 @@ Pisten-Navigation für den Skicircus Saalbach Hinterglemm Leogang Fieberbrunn al
 | `js/map.js`, `js/ui.js`, `js/app.js`, `js/pages.js` | Karte und Oberfläche |
 | `sw.js` | Offline-Speicher. Bei jeder Änderung den Namen `skinavi-…` hochzählen. |
 | `data/ski.json` | Lifte, Pisten und Orte, erzeugt mit `tools/build.js` |
+| `tools/kitz.js` | hängt Kitzsteinhorn und Maiskogel (`reg: 'K'`) hinten an `data/ski.json` an. Vorhandene Nummern bleiben, weil das Handy sie speichert |
 
 ## Quellen
 
 - Pisten, Lifte, Orte: © OpenStreetMap-Mitwirkende (ODbL)
 - Karte, Gelände, Luftbild: basemap.at (CC BY 4.0)
 - Höhen: Terrain Tiles auf AWS (Mapzen, unter anderem SRTM und Daten der Länder)
-- Betriebsstatus und Webcams: Live-Karte des Skicircus
+- Betriebsstatus und Webcams: Live-Karten des Skicircus und des Kitzsteinhorns
 - Wetter: Open-Meteo (CC BY 4.0)
 - Lawinenlage: Lawinenwarndienste Salzburg und Tirol
 - Kartendarstellung: MapLibre GL JS (BSD-3-Clause)

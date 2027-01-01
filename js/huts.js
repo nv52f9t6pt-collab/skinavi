@@ -93,5 +93,11 @@ const HUTS = {
   'Das Panorama': { w: 'https://www.schmitten.at/en/Culinary-offers/Huts-Restaurants/Das-Panorama_g_318', g: 'Pizza, Lamm, moderne Küche', t: '+43 6542 789227' },
   'Pinzgauer Hütte': { w: 'https://www.pinzgauer-huette.at/', s: 'https://www.pinzgauer-huette.at/almhuette/restaurant/', g: 'Kaiserschmarrn, Kasnocken, Gröstl, Knödel', t: '+43 6549 7861' }
 };
-const hutInfo = o => HUTS[o.n] || {};
+// Kitzsteinhorn und Maiskogel: Beschreibung laut kitzsteinhorn.at, 1.1.2027, Telefon aus OpenStreetMap
+const HUTK = {
+  'Alpincenter': { g: 'Selbstbedienung mit großer Auswahl. Im selben Haus: Skyline Bar und Schirmbar Parasol', h: '8:30 bis 16 Uhr', t: '+43 6547 8700' }, 'Gletschermühle': { g: 'Alpine Küche am Alpincenter', h: '8:30 bis 16 Uhr', t: '+43 6547 8700' },
+  'Gipfel Restaurant': { g: 'Salzburgs höchstes Restaurant', h: '9:15 bis 15 Uhr' }, 'kitz900m': { g: 'Kaffee, Snacks und Après-Ski an der Talstation', h: '8 bis 17 Uhr' }, 'Maisi Alm': { g: 'Treffpunkt an der Talstation der Maiskogelbahn', h: '9 bis 17 Uhr' },
+  'Krefelder Hütte': { g: 'Traditionsreiche Hütte mit großer Sonnenterrasse' }, 'Häuslalm': { g: 'Österreichische Hausmannskost am Langwied, mit Schirmbar' }, 'Maiskogel Alm Ranch': { g: 'Regionale Gerichte, Sonnenterrasse und Streichelzoo' }, 'Sauloch Alm': { g: 'Urige Hütte neben der Bergstation der Maiskogelbahn' }, 'Glocknerblick': { g: 'Sonnenterrasse mit Blick auf das Kitzsteinhorn' }, 'Berggasthof Stangerbauer': { g: 'Hausgemachtes und selbst gebackene Kuchen' }, 'Jausenstation Unteraigen': { g: 'Jause auf der Terrasse über Kaprun' }, 'Eisbär Bar': { g: 'Après-Ski an der Talabfahrt' }
+};
+const hutInfo = o => o.reg == 'K' ? { w: o.web || 'https://www.kitzsteinhorn.at/de/winter/kitzsteinhorn/huetten-restaurants', t: o.tel, ...HUTK[o.n] } : HUTS[o.n] || {};
 if (typeof module != 'undefined') module.exports = { HUTS };
