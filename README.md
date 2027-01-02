@@ -1,14 +1,15 @@
 # Skinavi
 
-Pisten-Navigation für den Skicircus Saalbach Hinterglemm Leogang Fieberbrunn und für die Schmittenhöhe in Zell am See und für Kitzsteinhorn und Maiskogel in Kaprun, als Web-App fürs iPhone.
+Pisten-Navigation für den Skicircus Saalbach Hinterglemm Leogang Fieberbrunn, die Schmittenhöhe in Zell am See, Kitzsteinhorn und Maiskogel in Kaprun sowie Ischgl und Samnaun (Silvretta Arena), als Web-App fürs iPhone.
 
 - App: https://nv52f9t6pt-collab.github.io/skinavi/
 - Aufs iPhone: in Safari öffnen, Teilen, „Zum Home-Bildschirm“.
 
 ## Was sie kann
 
+- Piste wählen: Gebiet, Farbe oder Nummer antippen, die App führt zum Anfang der Piste und dann ganz hinunter (`pistenWahl` in `js/app.js`)
 - Weg zu Lift, Piste, Hütte, WC, Bus oder Parkplatz, mit Ansage und sofortiger Neuberechnung
-- Alle Gebiete sind ein Netz: Route von jedem Ort zu jedem Ort, zwischen den Gebieten mit den Bussen 660, 680, 71 und dem Skibus (Abfahrten in `LINIEN` in `js/core.js`)
+- Saalbach, Zell am See und Kaprun sind ein Netz: Route von jedem Ort zu jedem Ort, zwischen den Gebieten mit den Bussen 660, 680, 71 und dem Skibus (Abfahrten in `LINIEN` in `js/core.js`). Ischgl und Samnaun sind ein eigenes Netz mit dem Skibus Samnaun (Linie 952), eine Verbindung nach Saalbach gibt es nicht
 - Umkehrzeit und Warnung, bevor der letzte nötige Lift schließt
 - Lift- und Pistenstatus, Wetter, Schnee, Lawinenlage und Webcams
 - Runden nach verfügbarer Zeit, eigene Sperren, Treffpunkt
@@ -31,16 +32,18 @@ Pisten-Navigation für den Skicircus Saalbach Hinterglemm Leogang Fieberbrunn un
 | `sw.js` | Offline-Speicher. Bei jeder Änderung den Namen `skinavi-…` hochzählen. |
 | `data/ski.json` | Lifte, Pisten und Orte, erzeugt mit `tools/build.js` |
 | `tools/kitz.js` | hängt Kitzsteinhorn und Maiskogel (`reg: 'K'`) hinten an `data/ski.json` an. Vorhandene Nummern bleiben, weil das Handy sie speichert |
+| `tools/ischgl.js` | hängt Ischgl und Samnaun (`reg: 'I'`, Liftkürzel mit `Y` davor, Pistenschlüssel mit `I` am Ende) hinten an `data/ski.json` an |
 
 ## Quellen
 
 - Pisten, Lifte, Orte: © OpenStreetMap-Mitwirkende (ODbL)
-- Karte, Gelände, Luftbild: basemap.at (CC BY 4.0)
+- Ischgl und Samnaun: Liftnamen, Liftnummern, Pistennummern, Namen und Farben nach bergfex.at, gelesen am 2.1.2027. bergfex bietet keine Schnittstelle, darum kommt der laufende Status aus den Live-Karten, und die App verlinkt den Schneebericht
+- Karte, Gelände, Luftbild: basemap.at (CC BY 4.0), in Samnaun © swisstopo
 - Höhen: Terrain Tiles auf AWS (Mapzen, unter anderem SRTM und Daten der Länder)
-- Betriebsstatus und Webcams: Live-Karten des Skicircus und des Kitzsteinhorns
-- Busfahrpläne Winter 2026/27: Salzburg Verkehr, schmitten.at und kitzsteinhorn.at, gelesen am 1.1.2027. Betriebszeiten der Schmittenhöhe: schmitten.at. Live-Daten gibt es für die Schmittenhöhe nicht
+- Betriebsstatus und Webcams: Live-Karten des Skicircus, des Kitzsteinhorns und der Silvretta Arena
+- Busfahrpläne Winter 2026/27: Salzburg Verkehr, schmitten.at und kitzsteinhorn.at, gelesen am 1.1.2027. Betriebszeiten der Schmittenhöhe: schmitten.at. Live-Daten gibt es für die Schmittenhöhe nicht. Skibus Samnaun und Betriebszeiten Ischgl: ischgl.com und samnaun.ch, gelesen am 2.1.2027
 - Wetter: Open-Meteo (CC BY 4.0)
-- Lawinenlage: Lawinenwarndienste Salzburg und Tirol
+- Lawinenlage: Lawinenwarndienste Salzburg und Tirol. Für Samnaun gilt das Bulletin des SLF
 - Kartendarstellung: MapLibre GL JS (BSD-3-Clause)
 
 Privates Hobbyprojekt, kein Angebot des Skigebiets. Schilder, Sperren und Anweisungen vor Ort gehen immer vor. Status und Zeiten können falsch oder veraltet sein.

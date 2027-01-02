@@ -17,6 +17,7 @@ function decode(json) {
   const line = g => { let y = 0, x = 0, z = 0; return g.split(' ').map(s => { const q = s.split(','); y += +q[0]; x += +q[1]; z += +q[2]; const p = xy(y / 1e5, x / 1e5); return [p[0], p[1], z] }) };
   const len = p => { let s = 0; for (let i = 1; i < p.length; i++)s += dist(p[i - 1], p[i]); return s };
   const lifts = json.lifts.map((l, i) => { const p = line(l.g); return { ...l, g: undefined, i, t: 'l', p, len: len(p), lo: p[0][2], hi: p.at(-1)[2] } });
+  for (const l of lifts) if (l.teil) l.voll = lifts.find(x => x.id == l.id && !x.teil).i;
   const pistes = json.pistes.map((s, i) => { const p = line(s.g); return { ...s, g: undefined, i, t: 'p', p, len: len(p), key: pkey(s, p[0]) } });
   const pois = json.pois.map((o, i) => ({ ...o, i, p: xy(o.la, o.lo) }));
   // gleiche Nummer zusammenfassen: eine Piste kann aus vielen Abschnitten bestehen
@@ -26,13 +27,17 @@ function decode(json) {
     if (r) { r.len += s.len; r.d = Math.max(r.d, s.off ? s.d : Math.min(s.d, r.off ? r.d : s.d)); r.parts.push(s); r.hi = Math.max(r.hi, s.p[0][2]); r.lo = Math.min(r.lo, s.p.at(-1)[2]) }
     else runs.set(s.key, { key: s.key, ref: s.ref, name: s.name, d: s.d, off: s.off, reg: s.reg, len: s.len, parts: [s], hi: s.p[0][2], lo: s.p.at(-1)[2] });
   }
-  return { lifts, pistes, pois, runs, off: json.off || {}, stand: json.stand, standK: json.standK || json.stand };
+  return { lifts, pistes, pois, runs, off: json.off || {}, stand: json.stand, standK: json.standK || json.stand, standI: json.standI || json.stand };
 }
-// Schlüssel der Bewertungen, unverändert aus der ersten Fassung: Nummer oder Name, Z für die Schmittenhöhe, K für Kitzsteinhorn und Maiskogel
-function pkey(s, p0) { if (!s.ref && !s.name) return ''; if (s.reg == 'K') return norm(s.ref || s.name) + 'K'; const z = p0[0] > 3000 && p0[1] > 4400; return norm(s.ref || s.name) + (z ? 'Z' : '') }
+// Schlüssel der Bewertungen, unverändert aus der ersten Fassung: Nummer oder Name, Z für die Schmittenhöhe, K für Kitzsteinhorn und Maiskogel, I für Ischgl und Samnaun.
+// kx steht dort, wo sich zwei Pisten eine Nummer teilen, etwa Piste 7a und Skiroute 7a
+function pkey(s, p0) { if (!s.ref && !s.name) return ''; if (s.reg == 'K' || s.reg == 'I') return norm(s.kx || s.ref || s.name) + s.reg; const z = p0[0] > 3000 && p0[1] > 4400; return norm(s.ref || s.name) + (z ? 'Z' : '') }
 
-// Kitzsteinhorn und Maiskogel liegen südlich von allem anderen und sind mit dem Rest weder durch Lift noch Piste verbunden
-const regOf = p => p[1] > 12500 ? 'K' : 'S';
+// Kitzsteinhorn und Maiskogel liegen südlich von allem anderen und sind mit dem Rest weder durch Lift noch Piste verbunden.
+// Ischgl und Samnaun (I) liegen rund 180 km weiter westlich, dorthin führt auch kein Skibus
+const regOf = p => p[0] < -1e5 ? 'I' : p[1] > 12500 ? 'K' : 'S';
+// Hängen zwei Orte über Lifte, Pisten und Skibusse zusammen?
+const netzOf = p => p[0] < -1e5 ? 'I' : 'S';
 // Letzte Fahrt: bergab (h[2]) fahren manche Bahnen länger als bergauf (h[1])
 const endH = (h, k) => k == 'd' && h[2] || h[1];
 
@@ -82,19 +87,28 @@ function build(data) {
   for (const l of data.lifts) { fan(l.a, 200, 14, true, 16); fan(l.b, 200, 14, true, 16) }
   // Stationen untereinander, auch zu Fuß durch den Ort
   const st = [...new Set(data.lifts.flatMap(l => [l.a, l.b]))];
-  for (const i of st) for (const j of st) { if (i == j) continue; const q = dist(N[i], N[j]), dz = Math.abs(N[i][2] - N[j][2]); if (q < 260 && dz < 30 || q < 900 && dz < 45 && N[i][2] < 1160 && N[j][2] < 1160) link(i, j, q * 1.2) }
+  const imOrt = i => N[i][2] < (regOf(N[i]) == 'I' ? 1400 : 1160);
+  for (const i of st) for (const j of st) { if (i == j) continue; const q = dist(N[i], N[j]), dz = Math.abs(N[i][2] - N[j][2]); if (q < 260 && dz < 30 || q < 900 && dz < 45 && imOrt(i) && imOrt(j)) link(i, j, q * 1.2) }
   // Skibus im Glemmtal, nur wenn es anders nicht geht: Viehhofen bis Lengau, 8:30 bis 17:00, alle 10 bis 30 Minuten
-  const by = r => data.lifts.find(l => l.ref == r), bus = { t: 'b', i: 'bus', ref: '', name: 'Skibus', hours: [510, 1010] }, stop = ['ZX1', 'I1', 'A1', 'H1', 'G1', 'D1', 'A10', 'B1', 'C1'].map(by).filter(Boolean);
+  const halt = Object.fromEntries(Object.entries(HALT).map(([k, h]) => { const a = node(...xy(h.la, h.lo), h.z); fan(a, 200, 14, true, 16); return [k, { ...h, a, t: 'h' }] })), by = r => data.lifts.find(l => l.ref == r) || halt[r], bus = { t: 'b', i: 'bus', ref: '', name: 'Skibus', hours: [510, 1010] }, stop = ['ZX1', 'I1', 'A1', 'H1', 'G1', 'D1', 'A10', 'B1', 'C1'].map(by).filter(Boolean);
   for (const a of stop) for (const b of stop) { if (a == b || 'ZX1I1'.includes(a.ref) && 'ZX1I1'.includes(b.ref)) continue; const L = dist(N[a.a], N[b.a]) * 1.25; if (L > 700) edge(a.a, b.a, { k: 'b', s: bus, L, dz: N[b.a][2] - N[a.a][2], t: L / 7.5 + 60, to2: b }) }
   // Busse mit Fahrplan, sie verbinden die Skigebiete
   for (const z of LINIEN) { const s = { t: 'b', i: 'b' + z.ref, ref: z.ref, name: z.name, alle: z.alle, gratis: z.gratis, teuer: z.teuer || 0 }; for (const [ab, frei, h] of z.fahrt) for (let i = 0; i < h.length; i++) for (let j = i + 1; j < h.length; j++) {
     const [ra, ma, fa = 0] = h[i], [rb, mb, fb = 0, bis] = h[j], a = by(ra), b = by(rb); if (!a || !b) continue; const zeit = t => takt(t).filter(x => !bis || x <= hm(bis)).map(x => x + ma);
     edge(a.a, b.a, { k: 'b', s, L: dist(N[a.a], N[b.a]) * 1.25, dz: N[b.a][2] - N[a.a][2], t: (mb - ma + fb) * 60, to2: b, zt: zeit(ab), zf: zeit(frei || ab), fuss: fa, fussZu: fb }) } }
+  // Ischgl und Samnaun: Manche Talabfahrten enden mitten im Ort, von dort geht es zu Fuß zur nächsten Station oder Haltestelle
+  const orte = [...st, ...Object.values(halt).map(h => h.a)];
+  for (const s of data.pistes) if (s.n && s.reg == 'I') {
+    const e = s.n.at(-1), a = s.n[0]; if (!E[e].some(x => x.s != s)) orte.map(j => [dist(N[e], N[j]), j]).filter(x => x[0] < 900 && Math.abs(N[x[1]][2] - N[e][2]) < 80).sort((x, y) => x[0] - y[0]).slice(0, 2).forEach(([q, j]) => link(e, j, q * 1.25));
+    if (!R[a].some(x => x.s != s)) near(N[a], 250).filter(x => !s.n.includes(x[1])).slice(0, 2).forEach(([q, j]) => link(j, a, q * 1.25));
+  }
   const free = N.push([0, 0, 0]) - 1; E.push([]); R.push([]);        // Platz für den eigenen Standort abseits der Pisten
   return { N, E, R, near, own, lifts: data.lifts, bus, free };
 }
 
 // ---------- Busse zwischen den Gebieten ----------
+// Haltestellen, an denen kein Lift steht. In Laret enden die Pisten 60 und 61
+const HALT = { Laret: { la: 46.9593, lo: 10.39747, z: 1712, name: 'Samnaun Laret' } };
 /* Fahrpläne Winter 2026/27 (Salzburg Verkehr, schmitten.at, kitzsteinhorn.at), gelesen am 1.1.2027.
    fahrt: [Abfahrten an der ersten Haltestelle, Abfahrten an Wochenenden und Feiertagen oder null, Haltestellen].
    Haltestelle: [Lift, Minuten ab der ersten, Fußweg zum Lift in Minuten, letzte Abfahrt der ersten Haltestelle mit diesem Halt].
@@ -110,7 +124,11 @@ const LINIEN = [
     ['8:51-11:31/10 11:51-14:51/20 15:01-16:51/10', null, [['ZX1', 0], ['I1', 9]]], ['9:00-11:20/10 11:40-14:40/20 14:50-17:00/10', null, [['I1', 0], ['ZX1', 8]]]] },
   { ref: '71', name: 'Bus 71', alle: 'alle 15 Minuten, mittags alle 30', gratis: 'mit Skipass gratis', fahrt: [
     ['8:21-10:51/15 11:26 11:51 12:26 12:51 13:21-14:21/30 14:36-16:51/15', null, [['Z4', 0], ['Z7', 5]]], ['8:40-10:40/15 11:10-14:10/30 14:25-17:10/15', null, [['Z7', 0], ['Z4', 4]]]] },
-  { ref: 'D', name: 'Dorfbus', alle: 'alle 20 Minuten', gratis: 'gratis', fahrt: [['8:30-17:10/20', null, [['KMK', 0], ['KL1', 12]]], ['8:42-17:22/20', null, [['KL1', 0], ['KMK', 4]]]] }
+  { ref: 'D', name: 'Dorfbus', alle: 'alle 20 Minuten', gratis: 'gratis', fahrt: [['8:30-17:10/20', null, [['KMK', 0], ['KL1', 12]]], ['8:42-17:22/20', null, [['KL1', 0], ['KMK', 4]]]] },
+  // Samnaun, gelesen am 2.1.2027 (Schweizer Fahrplan, gültig 19.12.2026 bis 2.4.2027, samnaun.ch). Täglich gleich
+  { ref: '952', name: 'Skibus Samnaun', alle: 'alle 15 Minuten, früh alle 30', gratis: 'mit Skipass gratis', fahrt: [
+    ['8:00 8:30-17:00/15', null, [['Laret', 0], ['YL1', 7]]], ['8:07-9:37/30 10:22-12:07/15 12:37-17:07/15', null, [['YL1', 0], ['YP2', 7, 1]]], ['8:00-9:30/30 10:15-12:00/15 12:30-17:00/15', null, [['Laret', 0], ['YP2', 14, 1]]],
+    ['8:15-10:15/30 10:30-12:00/15 12:30-13:45/15 14:15-15:00/15 15:30-16:45/15', null, [['YP2', 0, 1], ['YL1', 7], ['Laret', 11]]], ['7:52 8:22-16:52/15', null, [['YL1', 0], ['Laret', 4]]]] }
 ];
 // "8:08-9:08/15 11:38" -> alle Abfahrten in Minuten
 const takt = s => s.split(' ').flatMap(x => { const [v, n] = x.split('/'), [a, b] = v.split('-').map(hm); return b ? Array.from({ length: Math.floor((b - a) / n) + 1 }, (_, i) => a + i * n) : [a] });
@@ -219,7 +237,10 @@ function latest(g, goal, end, o = {}) {
 
 // ---------- Wegbeschreibung ----------
 const DNAME = ['', 'blau', 'rot', 'schwarz', 'Skiroute'];
-const label = s => { if (!s) return ''; if (s.t == 'b') return s.name; if (s.t == 'l') return s.ref && !/^[ZK]/.test(s.ref) ? s.ref + ' ' + s.name : s.name; return s.ref ? 'Piste ' + s.ref : s.name || 'Verbindung' };
+// Nummer am Lift: In Ischgl steht intern ein Y davor, weil es A1, B1 und so weiter auch in Saalbach gibt
+const nr = l => l.reg == 'I' ? l.sh : l.ref;
+const piste = s => (s.d == 4 ? 'Skiroute ' : 'Piste ') + s.ref;
+const label = s => { if (!s) return ''; if (s.t == 'b' || s.t == 'h') return s.name; if (s.t == 'l') return s.ref && !/^[ZK]/.test(s.ref) ? nr(s) + ' ' + s.name : s.name; return s.ref ? piste(s) : s.name || 'Verbindung' };
 function legs(g, r) {
   if (!r) return []; let o = [];
   for (const e of r.edges) {
@@ -263,8 +284,8 @@ function say(l) {
 }
 // Liftnummer -> Lift
 const liftBy = (data, ref) => data.lifts.find(l => l.ref.toLowerCase() == String(ref).toLowerCase()) || null;
-const runName = r => (r.ref ? 'Piste ' + r.ref : r.name) + ({ Z: ' (Schmitten)', K: parseInt(r.ref) >= 30 ? ' (Kaprun)' : ' (Kitzsteinhorn)' }[r.reg] || '');
+const runName = r => (r.ref ? piste(r) : r.name) + ({ I: parseInt(r.ref) >= 60 || /Laret|Compatsch|Musella/.test(r.name) ? ' (Samnaun)' : ' (Ischgl)', Z: ' (Schmitten)', K: parseInt(r.ref) >= 30 ? ' (Kaprun)' : ' (Kitzsteinhorn)' }[r.reg] || '');
 // Projektion eines Punktes auf eine Linie: [Abstand, Strecke bis dort, Höhe, Segment]
 function onLine(p, w) { let b = [1e9, 0, 0, 0], s = 0; for (let i = 1; i < w.length; i++) { const a = w[i - 1], c = w[i], x = c[0] - a[0], y = c[1] - a[1], L = Math.hypot(x, y), t = L ? Math.max(0, Math.min(1, ((p[0] - a[0]) * x + (p[1] - a[1]) * y) / (L * L))) : 0, q = Math.hypot(p[0] - a[0] - t * x, p[1] - a[1] - t * y); if (q < b[0]) b = [q, s + t * L, (a[2] ?? 0) + t * ((c[2] ?? 0) - (a[2] ?? 0)), i]; s += L } return b }
 
-if (typeof module != 'undefined') module.exports = { LINIEN, takt, feiertag, abfahrt, mitBus, LAT0, LON0, KX, KY, xy, ll, dist, bear, turnOf, norm, hm, mh, km, dur, decode, pkey, regOf, endH, build, find, plan, planRest, zug, quer, starts, approach, tree, latest, legs, say, dirWord, label, liftBy, runName, onLine, secs, cost, Heap, DNAME };
+if (typeof module != 'undefined') module.exports = { HALT, nr, piste, netzOf, LINIEN, takt, feiertag, abfahrt, mitBus, LAT0, LON0, KX, KY, xy, ll, dist, bear, turnOf, norm, hm, mh, km, dur, decode, pkey, regOf, endH, build, find, plan, planRest, zug, quer, starts, approach, tree, latest, legs, say, dirWord, label, liftBy, runName, onLine, secs, cost, Heap, DNAME };

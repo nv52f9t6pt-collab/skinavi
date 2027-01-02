@@ -1,17 +1,18 @@
 // Skinavi offline: App und Pistendaten sofort aus dem Speicher, neue Fassung im Hintergrund. Kacheln bleiben über Updates hinweg.
-const C = 'skinavi-7g', KARTE = 'karte-skinavi', ML = 'https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl';
+const C = 'skinavi-7h', KARTE = 'karte-skinavi', ML = 'https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl';
 const F = ['./', 'style.css', 'js/core.js', 'js/data.js', 'js/huts.js', 'js/menu.js', 'js/nav.js', 'js/plan.js', 'js/live.js', 'js/map.js', 'js/ui.js', 'js/app.js', 'js/pages.js', 'data/ski.json', 'manifest.webmanifest', 'icon.svg', 'icon-180.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(async c => { await c.addAll(F.map(u => new Request(u, { cache: 'reload' }))); const alt = (await caches.keys()).some(k => k.startsWith('skinavi-') && k != C);
   // Kartenbibliothek: bei schlechtem Netz die Kopie der alten Fassung übernehmen. Fehlt beides, bleibt die alte Fassung aktiv
   await Promise.all([ML + '.js', ML + '.css'].map(async u => { try { await c.add(new Request(u, { mode: 'cors' })) } catch (f) { const h = await caches.match(u); if (h) await c.put(u, h); else if (alt) { await caches.delete(C); throw f } } }));
 }).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('skinavi-') && x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
-const kachel = u => u.hostname == 'mapsneu.wien.gv.at' || u.hostname == 's3.amazonaws.com' && u.pathname.startsWith('/elevation-tiles-prod/');
-let n = 0; async function knapp() { if (++n % 200) return; const c = await caches.open(KARTE), k = await c.keys(); if (k.length > 9000) await Promise.all(k.slice(0, k.length - 8000).map(x => c.delete(x))) }
+const kachel = u => u.hostname == 'mapsneu.wien.gv.at' || u.hostname == 'wmts.geo.admin.ch' || u.hostname == 's3.amazonaws.com' && u.pathname.startsWith('/elevation-tiles-prod/');
+let n = 0; async function knapp() { if (++n % 200) return; const c = await caches.open(KARTE), k = await c.keys(); if (k.length > 12000) await Promise.all(k.slice(0, k.length - 11000).map(x => c.delete(x))) }
 // Kein Netz und Kachel fehlt: passenden Ausschnitt aus einer gröberen gespeicherten Kachel vergrößern
 async function ersatz(c, url) {
-  const m = url.match(/^(.*google3857\/)(\d+)\/(\d+)\/(\d+)\.jpeg$/); if (!m) return null; const z = +m[2], y = +m[3], x = +m[4];
-  for (let n = 1; n < 6 && z - n > 8; n++) { const h = await c.match(`${m[1]}${z - n}/${y >> n}/${x >> n}.jpeg`); if (!h) continue; const b = await createImageBitmap(await h.blob()), k = 2 ** n, s = b.width / k, q = new OffscreenCanvas(256, 256); q.getContext('2d').drawImage(b, (x % k) * s, (y % k) * s, s, s, 0, 0, 256, 256); return new Response(await q.convertToBlob({ type: 'image/jpeg', quality: .8 }), { headers: { 'content-type': 'image/jpeg', 'access-control-allow-origin': '*' } }) }
+  // basemap.at zählt Zeile vor Spalte, swisstopo Spalte vor Zeile
+  const m = url.match(/^(.*\/(google)?3857\/)(\d+)\/(\d+)\/(\d+)\.(jpeg|png)$/); if (!m) return null; const z = +m[3], g = m[2], [y, x] = g ? [+m[4], +m[5]] : [+m[5], +m[4]];
+  for (let n = 1; n < 6 && z - n > 8; n++) { const h = await c.match(`${m[1]}${z - n}/${g ? `${y >> n}/${x >> n}` : `${x >> n}/${y >> n}`}.${m[6]}`); if (!h) continue; const b = await createImageBitmap(await h.blob()), k = 2 ** n, s = b.width / k, q = new OffscreenCanvas(256, 256); q.getContext('2d').drawImage(b, (x % k) * s, (y % k) * s, s, s, 0, 0, 256, 256); return new Response(await q.convertToBlob({ type: 'image/jpeg', quality: .8 }), { headers: { 'content-type': 'image/jpeg', 'access-control-allow-origin': '*' } }) }
   return null;
 }
 self.addEventListener('fetch', e => {

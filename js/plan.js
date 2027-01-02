@@ -19,8 +19,8 @@ class Home {
   bus(i) { return this.L[i] == -Infinity && this.B[i] > -Infinity }
 }
 
-// Orte im Tal mit Straße und Bus: Talstation, Ort, Tal (G Glemmtal, L Leogang, F Fieberbrunn, K Kaprun)
-const TAL = [['A1', 'Saalbach', 'G'], ['H1', 'Saalbach', 'G'], ['B3', 'Hinterglemm', 'G'], ['D1', 'Hinterglemm', 'G'], ['C1', 'Hinterglemm', 'G'], ['I1', 'Vorderglemm', 'G'], ['ZX1', 'Viehhofen', 'G'], ['L1', 'Leogang', 'L'], ['F1', 'Fieberbrunn', 'F'], ['KGJ1', 'Kaprun, Talstation Kitzsteinhorn', 'K'], ['KMK', 'Kaprun', 'K'], ['Z1', 'Schüttdorf', 'Z'], ['Z4', 'Zell am See', 'Z'], ['Z7', 'Zell am See, Talstation Schmittenhöhebahn', 'Z']];
+// Orte im Tal mit Straße und Bus: Talstation, Ort, Tal (G Glemmtal, L Leogang, F Fieberbrunn, K Kaprun, P Paznaun, N Samnaun)
+const TAL = [['A1', 'Saalbach', 'G'], ['H1', 'Saalbach', 'G'], ['B3', 'Hinterglemm', 'G'], ['D1', 'Hinterglemm', 'G'], ['C1', 'Hinterglemm', 'G'], ['I1', 'Vorderglemm', 'G'], ['ZX1', 'Viehhofen', 'G'], ['L1', 'Leogang', 'L'], ['F1', 'Fieberbrunn', 'F'], ['KGJ1', 'Kaprun, Talstation Kitzsteinhorn', 'K'], ['KMK', 'Kaprun', 'K'], ['Z1', 'Schüttdorf', 'Z'], ['Z4', 'Zell am See', 'Z'], ['Z7', 'Zell am See, Talstation Schmittenhöhebahn', 'Z'], ['YA1', 'Ischgl', 'P'], ['YA2', 'Ischgl', 'P'], ['YA3', 'Ischgl', 'P'], ['YL1', 'Samnaun, Ravaisch', 'N']];
 const talOrte = data => TAL.map(([r, ort, tal]) => ({ l: liftBy(data, r), ort, tal })).filter(x => x.l);
 // In welchem Tal liegt ein Punkt? Nächste Talstation
 const talVon = (data, p) => talOrte(data).filter(x => regOf(x.l.p[0]) == regOf(p)).map(x => [dist(x.l.p[0], p), x]).sort((a, b) => a[0] - b[0])[0]?.[1] || null;
@@ -32,7 +32,7 @@ function insTal(g, data, from, autoP, o) {
 
 const STYLES = { genuss: { name: 'Gemütlich', d: [0, 1.15, 1, .15, 0], steep: 0 }, sport: { name: 'Sportlich', d: [0, .55, 1.2, 1.3, 0], steep: 1 }, neu: { name: 'Neue Pisten', d: [0, 1, 1.1, .7, 0], neu: 1 }, best: { name: 'Lieblingspisten', d: [0, 1, 1, .8, 0], best: 1 } };
 class Planner {
-  constructor(data, g, o) { this.data = data; this.g = g; this.o = o; this.P = new Map(); this.lifts = data.lifts.filter(l => o.reg == 'K' ? l.reg == 'K' && l.len > 550 && !/^(KGB|KGS|KL\d)$/.test(l.ref) && !o.shut?.({ k: 'l', s: l }) : l.reg == 'Z' ? l.len > 550 && l.ref != 'Z26' && !o.shut?.({ k: 'l', s: l }) : l.reg == 'S' && l.ref && (l.len > 550 || /^(B3|G3|E1|G2)$/.test(l.ref)) && !/^(A7|A8|A11|A12|F6|F7|F3|F4|L8|L10|D4)$/.test(l.ref) && !o.shut?.({ k: 'l', s: l })) }
+  constructor(data, g, o) { this.data = data; this.g = g; this.o = o; this.P = new Map(); this.lifts = data.lifts.filter(l => o.reg == 'I' ? l.reg == 'I' && l.len > 550 && !l.teil && !/^Y([GP]\d|B5|N5|O2)$/.test(l.ref) && !o.shut?.({ k: 'l', s: l }) : o.reg == 'K' ? l.reg == 'K' && l.len > 550 && !/^(KGB|KGS|KL\d)$/.test(l.ref) && !o.shut?.({ k: 'l', s: l }) : l.reg == 'Z' ? l.len > 550 && l.ref != 'Z26' && !o.shut?.({ k: 'l', s: l }) : l.reg == 'S' && l.ref && (l.len > 550 || /^(B3|G3|E1|G2)$/.test(l.ref)) && !/^(A7|A8|A11|A12|F6|F7|F3|F4|L8|L10|D4)$/.test(l.ref) && !o.shut?.({ k: 'l', s: l })) }
   // Abfahrten von einem Knoten zu allen Talstationen, nur auf Ski
   from(n) {
     let r = this.P.get(n); if (r) return r; const g = this.g, T = tree(g, n, { ...this.o, nolift: true, max: 40 * 60 }); r = [];
@@ -50,7 +50,7 @@ class Planner {
     for (let depth = 0; depth < 40 && beam.length; depth++) {
       const next = []; for (const b of beam) for (const r of this.from(b.n)) {
         const h = o.open?.(r.l); let t = b.t + r.t; if (h && t < h[0]) t = h[0]; if (h && t + (o.wait ?? 180) / 60 > h[1] - (o.buf ?? 0)) continue; t += r.l.min + (o.wait ?? 180) / 60; if (t > L[r.b]) continue;
-        const again = b.rides.get(r.l.i) || 0; if (again >= 3) continue; let s = 0; for (const [k, v] of r.keys) { const u = b.used.get(k) || 0; s += v.L * val(k, v) * (u > v.L * .6 ? .22 : 1) } if (S.steep) s += r.dz * 2.2; s -= r.walk * 2.5; s *= again ? .7 : 1; s += Math.min(350, r.l.len * .1) + (r.l.kind == 'gondel' || r.l.warm ? S == STYLES.genuss ? 160 : 40 : 0);
+        const again = b.rides.get(r.l.i) || 0; if (again >= 3) continue; let s = 0; for (const [k, v] of r.keys) { const u = b.used.get(k) || 0; s += v.L * val(k, v) * (u > v.L * .6 ? .22 : 1) } if (S.steep) s += r.dz * 2.2; s -= r.walk * 2.5; s *= again ? .7 : 1; s += Math.min(350, r.l.len * .1) + (r.l.kind == 'gondel' || r.l.kind == 'pendel' || r.l.warm ? S == STYLES.genuss ? 160 : 40 : 0);
         const used = new Map(b.used); for (const [k, v] of r.keys) used.set(k, (used.get(k) || 0) + v.L); const rides = new Map(b.rides); rides.set(r.l.i, again + 1); next.push({ n: r.b, t, sc: b.sc + s, seq: [...b.seq, r], used, rides });
       }
       // Je Bergstation die besten Varianten behalten, damit die Suche breit bleibt
