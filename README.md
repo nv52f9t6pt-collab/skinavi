@@ -38,7 +38,7 @@ Pisten-Navigation für den Skicircus Saalbach Hinterglemm Leogang Fieberbrunn, d
 
 - Pisten, Lifte, Orte: © OpenStreetMap-Mitwirkende (ODbL)
 - Ischgl und Samnaun: Liftnamen, Liftnummern, Pistennummern, Namen und Farben nach bergfex.at, gelesen am 2.1.2027. bergfex bietet keine Schnittstelle, darum kommt der laufende Status aus den Live-Karten, und die App verlinkt den Schneebericht
-- Karte, Gelände, Luftbild: basemap.at (CC BY 4.0), in Samnaun © swisstopo
+- Karte, Gelände, Luftbild: basemap.at (CC BY 4.0), Luftbild in Samnaun © swisstopo
 - Höhen: Terrain Tiles auf AWS (Mapzen, unter anderem SRTM und Daten der Länder)
 - Betriebsstatus und Webcams: Live-Karten des Skicircus, des Kitzsteinhorns und der Silvretta Arena
 - Busfahrpläne Winter 2026/27: Salzburg Verkehr, schmitten.at und kitzsteinhorn.at, gelesen am 1.1.2027. Betriebszeiten der Schmittenhöhe: schmitten.at. Live-Daten gibt es für die Schmittenhöhe nicht. Skibus Samnaun und Betriebszeiten Ischgl: ischgl.com und samnaun.ch, gelesen am 2.1.2027

@@ -1,5 +1,5 @@
 // Skinavi offline: App und Pistendaten sofort aus dem Speicher, neue Fassung im Hintergrund. Kacheln bleiben über Updates hinweg.
-const C = 'skinavi-7h', KARTE = 'karte-skinavi', ML = 'https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl';
+const C = 'skinavi-7i', KARTE = 'karte-skinavi', ML = 'https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl';
 const F = ['./', 'style.css', 'js/core.js', 'js/data.js', 'js/huts.js', 'js/menu.js', 'js/nav.js', 'js/plan.js', 'js/live.js', 'js/map.js', 'js/ui.js', 'js/app.js', 'js/pages.js', 'data/ski.json', 'manifest.webmanifest', 'icon.svg', 'icon-180.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(async c => { await c.addAll(F.map(u => new Request(u, { cache: 'reload' }))); const alt = (await caches.keys()).some(k => k.startsWith('skinavi-') && k != C);
   // Kartenbibliothek: bei schlechtem Netz die Kopie der alten Fassung übernehmen. Fehlt beides, bleibt die alte Fassung aktiv
