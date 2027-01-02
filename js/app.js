@@ -6,7 +6,7 @@ let vollGesagt = 0; const set = (k, v) => { const put = () => localStorage.setIt
 const db = () => new Promise((y, n) => { const r = indexedDB.open('skinavi', 1); r.onupgradeneeded = () => r.result.createObjectStore('o'); r.onsuccess = () => y(r.result); r.onerror = () => n(r.error) });
 const idb = async (m, ...a) => { const d = await db(); return new Promise((y, n) => { const r = d.transaction('o', 'readwrite').objectStore('o')[m](...a); r.onsuccess = () => { y(r.result); d.close() }; r.onerror = () => { n(r.error); d.close() } }) };
 const today = () => new Date().toLocaleDateString('sv');
-const VERSION = '7.8';
+const VERSION = '7.9';
 
 // ---------- Zustand ----------
 const O = { wait: 4, ton: 1, bild: 'winter', hell: 'auto', drei: 0, kurs: 1, puffer: 5, ...get('opt', {}) }; O.lvl ??= get('st', {}).lvl || 2; const saveO = () => set('opt', O);
@@ -120,12 +120,13 @@ function einstieg(sp, AB) {
   const T = i => { const r = plan(g, from, [{ goal: G.stops[i].lift.a, name: '' }], o); return r && r.fail == null ? r.time : 1e9 }; while (ab < t.zu && T(ab + 1) < T(ab)) ab++; return ab ? { ...sp, ab } : sp;
 }
 function preview(sp, x = {}) {
+  if (x.mit) return anfahrt(sp, x); karte.strasse(null);
   // Start: ohne Wahl der eigene Standort. Ist man nicht im Skigebiet, der zuletzt gewählte Ort
   const wunsch = sp, Z0 = makeGoal(sp), abS = x.ab !== undefined ? x.ab : inArea(pos) ? null : get('start', null); let AB = startOrt(abS, sp.typ == 'tour' ? Z0 : null);
   const fern = AB && Z0 && netzOf(AB.from.n === undefined ? AB.from : g.N[AB.from.n]) != zielNetz(Z0); if (fern && x.ab === undefined) AB = null;   // gemerkter Start aus einem anderen Skigebiet
   if (sp.typ == 'tour') sp = einstieg(sp, AB);
-  let goal = makeGoal(sp); if (!goal) { toast(sp.typ == 'auto' ? 'Speichere zuerst dein Auto als Ziel.' : 'Dafür finde ich keinen Punkt an den Pisten.'); return } const pz = sp.typ == 'piste' && data.runs.get(sp.key), nein = t => { karte.route(null); if (pz) karte.select(pz.parts.map(s => s.p)); Blatt.open([el('h2', goal.name), el('p.warn', t), pz ? el('div.knopfzeile', btn('piste', 'Andere Piste wählen', () => pistenWahl(), 'haupt'), btn('liste', 'Details', () => card('run', sp.key))) : null, x.mehr || null], { halb: 1, onclose: () => karte.select(null) }) };
-  if (fern && AB) return nein(`${AB.name} liegt in einem anderen Skigebiet. Dorthin führen weder Lift noch Piste noch Skibus. Wähle einen Start im selben Gebiet.`);
+  let goal = makeGoal(sp); if (!goal) { toast(sp.typ == 'auto' ? 'Speichere zuerst dein Auto als Ziel.' : 'Dafür finde ich keinen Punkt an den Pisten.'); return } const pz = sp.typ == 'piste' && data.runs.get(sp.key), nein = t => { karte.route(null); if (pz) karte.select(pz.parts.map(s => s.p)); Blatt.open([el('h2', goal.name), wegArt(wunsch, x), el('p.warn', t), pz ? el('div.knopfzeile', btn('piste', 'Andere Piste wählen', () => pistenWahl(), 'haupt'), btn('liste', 'Details', () => card('run', sp.key))) : null, x.mehr || null], { halb: 1, onclose: () => karte.select(null) }) };
+  if (fern && AB) return nein(`${AB.name} liegt in einem anderen Skigebiet. Dorthin führen weder Lift noch Piste. Oben zeigen dir Auto oder Bus und Bahn die Anfahrt.`);
   if (sp.typ == 'auto' && autoFern()) return nein('Dein Auto ist noch in einem anderen Skigebiet gespeichert. Steht es jetzt hier, dann speichere es neu.');
   if (sp.typ == 'piste' && pisteZu(sp.key)) return nein(`Diese Piste ist ${eigen('p' + sp.key) ? 'von dir als gesperrt gemeldet' : 'laut Live-Karte gesperrt'}. Dorthin führt die App nicht.`);
   const from = planFrom(goal, AB), da = !AB && imNetz(goal), R0 = zielReg(goal), hin = []; let o = planOpts(goal), r = planRest(g, from, goal.stops, o), geht = true, taxi = null;
@@ -134,10 +135,13 @@ function preview(sp, x = {}) {
     taxi = insTal(g, data, from, homeP(), o); if (!taxi) return nein('Mit Liften und Bussen kommst du nicht mehr zum Auto, und von hier führt keine offene Piste mehr in einen Ort. Fahr zur nächsten Station und frag das Liftpersonal nach der Talfahrt mit der Bahn.');
     sp = { typ: 'tal', ref: taxi.l.ref }; const auto = talVon(data, homeP()); goal = makeGoal(sp); r = taxi.r; hin.push(`Mit Liften und Bussen kommst du ${real() > 840 ? 'heute nicht mehr' : 'gerade nicht'} zum Auto. Dieser Weg führt nach ${taxi.ort}. Von dort geht es ${auto?.tal == taxi.tal && 'GKZP'.includes(taxi.tal) ? 'mit dem Skibus oder Taxi weiter, solange er fährt' : 'nur mit dem Taxi weiter'}.`);
   }
-  if (r && r.fail == null && !r.edges.length) return toast('Du bist schon da.');
+  if (r && r.fail == null && !r.edges.length) {
+    const zp = goal.stops.at(-1).p || goal.stops.at(-1).lift?.p[0]; if (da && (!zp || dist(pos, zp) < 150)) return toast('Du bist schon da.');
+    nein(AB ? 'Start und Ziel liegen an derselben Stelle.' : 'Das Ziel liegt direkt im Tal, dafür brauchst du keinen Weg auf Ski. Oben zeigen dir Auto oder Bus und Bahn die Anfahrt.'); if (zp) { karte.marks([{ k: 'ziel', p: zp, n: goal.name }]); karte.fit([zp, ...(da ? [pos] : [])], rand()) } return;
+  }
   if (!r || r.fail != null) {
     const r2 = plan(g, from, goal.stops, { ...o, shut: null }), l = r?.late || r2?.late; if (r2 && r2.fail == null && r2.edges.length) { geht = false; const S = new Set(r2.edges.filter(e => shut(e)).map(e => e.s)); hin.push(`Dahin geht es gerade nur über Gesperrtes: ${reihe([...new Set([...S].map(s => s.t == 'l' ? label(s) : runName(data.runs.get(s.key))))].slice(0, 4))}. Deshalb gibt es hier keine Navigation.`); r = r2 }
-    else return l ? nein(`${label(l)} fährt nur bis ${mh(openH(l)[1])} Uhr. Dahin kommst du heute auf Ski nicht mehr.`) : toast(da && unterwegs() && real() >= 930 && !sim ? 'Die Lifte dorthin fahren heute nicht mehr.' : 'Dahin finde ich keinen Weg auf Ski.', 5000);
+    else return l ? nein(`${label(l)} fährt nur bis ${mh(openH(l)[1])} Uhr. Dahin kommst du heute auf Ski nicht mehr.`) : nein(da && unterwegs() && real() >= 930 && !sim ? 'Die Lifte dorthin fahren heute nicht mehr.' : 'Dahin finde ich keinen Weg auf Ski.');
   }
   if (from.n === undefined && !taxi) approach(g, from, r); const s = summary(r), eta = o.t0 + r.time / 60, late = geht && zuSpaet(goal, r, o); let cum = 0; const pts = s.legs.flatMap(l => l.k == 'l' ? l.s.p : l.k == 'd' ? [...l.s.p].reverse() : l.pts); const R = { pts, cum: pts.map((p, i) => i ? cum += dist(p, pts[i - 1]) : 0) };
   if (geht && r.aus.length) hin.push(steht(r.aus) + ' Der Weg führt daran vorbei.');
@@ -154,9 +158,9 @@ function preview(sp, x = {}) {
   show('karte');
   const huts = [...new Set(s.legs.filter(l => l.k == 'p').flatMap(l => l.pts.filter((_, i) => i % 4 == 0)).flatMap(p => data.pois.filter(o => o.k == 'hut' && dist(o.p, p) < 90)))].slice(0, 8);
   const go = simu => { tonAn(); Blatt.onclose = null; Blatt.close(); simu ? probefahrt(sp, r) : start(sp) };
-  Blatt.open([el('h2', goal.kind == 'tal' ? 'Ins Tal nach ' + goal.name : goal.name), el('div.kvs', kv(dur(r.time), 'Dauer'), kv(mh(eta), o.t0 == 540 && !unterwegs() ? 'bei Start 9:00' : 'Ankunft'), s.m > 40 && kv(km(s.m), 'Abfahrt'), s.m > 40 && kv(tm(s.hm), 'bergab'), s.lifts > 0 && kv(s.lifts, s.lifts == 1 ? 'Lift' : 'Lifte')),
+  Blatt.open([el('h2', goal.kind == 'tal' ? 'Ins Tal nach ' + goal.name : goal.name), wegArt(wunsch, x), el('div.kvs', kv(dur(r.time), 'Dauer'), kv(mh(eta), o.t0 == 540 && !unterwegs() ? 'bei Start 9:00' : 'Ankunft'), s.m > 40 && kv(km(s.m), 'Abfahrt'), s.m > 40 && kv(tm(s.hm), 'bergab'), s.lifts > 0 && kv(s.lifts, s.lifts == 1 ? 'Lift' : 'Lifte')),
     startZeile, pText, oben, sp.typ == 'tour' && TOURS.find(t => t.id == sp.id).tipp && el('p.leise', TIPP_I), hin.map(t => el('p.warn', t)),
-    geht && el('div.knopfzeile', los ? btn('pfeil', "Los geht's", () => go(false), 'haupt') : btn('play', 'Probefahrt ansehen', () => go(true), 'haupt'), los ? btn('play', '', () => go(true), '', 'Probefahrt ansehen') : null, pz && btn('liste', 'Details', () => card('run', sp.key)), x.mehr || null), geht && !los && el('p.leise', da ? 'Geplant für 9:00 Uhr. Gerade fahren keine Lifte, deshalb hier nur die Probefahrt.' : AB ? 'Das ist eine Vorschau ab dem gewählten Start. Los geht es, sobald du deinen Standort als Start nimmst.' : pos ? 'Du bist gerade nicht in diesem Skigebiet. Dort startet hier die Navigation.' : 'Ohne Standort nur als Vorschau. Tippe auf der Karte auf das Standort-Symbol.'),
+    geht && el('div.knopfzeile', los ? btn('pfeil', "Los geht's", () => go(false), 'haupt') : btn('play', 'Probefahrt ansehen', () => go(true), 'haupt'), los ? btn('play', '', () => go(true), '', 'Probefahrt ansehen') : null, pz && btn('liste', 'Details', () => card('run', sp.key)), x.mehr || null), geht && !los && el('p.leise', da ? 'Geplant für 9:00 Uhr. Gerade fahren keine Lifte, deshalb hier nur die Probefahrt.' : AB ? 'Das ist eine Vorschau ab dem gewählten Start. Los geht es, sobald du deinen Standort als Start nimmst.' : pos ? 'Du bist gerade nicht in diesem Skigebiet. Die Anfahrt zeigen dir oben Auto oder Bus und Bahn.' : 'Ohne Standort nur als Vorschau. Tippe auf der Karte auf das Standort-Symbol.'),
     busse.map(b => el('p.leise', `${b.name}: ${b.alle ? `fährt ${b.alle}, ${b.gratis}. Die Zeiten stammen aus dem Fahrplan, prüfe sie am Aushang.` : 'fährt alle 10 bis 30 Minuten, etwa bis 17 Uhr, mit Skipass gratis.'}`)),
     Rs.includes('Z') && unterwegs() && el('p.leise', 'Für die Schmittenhöhe gibt es keine Live-Daten zu Sperren. Achte dort auf die Tafeln.'),
     n < 2 && unterwegs() && el('p.leise', n ? `Sperren laut Stand von ${standUhr(R0)} Uhr. Achte auf die Tafeln.` : 'Aktuelle Sperren sind nicht bekannt, weil frische Live-Daten fehlen. Achte auf die Tafeln.'),
@@ -336,8 +340,8 @@ function naechste(k) { const R = gebiet(), da = inArea(pos) && regOf(pos) == R, 
   if (tab == 'karte') karte.fit([p, ...list.slice(0, 6).map(x => x.o.p)], rand(), { maxZoom: 14.5 }); knoepfe() }
 // Start einer Route wählen: Standort, Auto, Anfang der Runde oder ein beliebiger Ort aus allen Gebieten
 function startWahl(sp, x) {
-  const w = ab => { if (ab) set('start', ab == 'runde' ? null : ab); preview(sp, { ...x, ab }) }, z = (art, bild, a, b, ab) => el('button.zeile', { onclick: () => w(ab) }, el('span.rund.' + art, icon(bild, 18)), el('span', el('b', a), el('small', b)));
-  suchBlatt({ titel: 'Wo startest du?', wahl: w, oben: [inArea(pos) && z('ort', 'ort', 'Mein Standort', 'Nur von hier aus startet die Navigation', null), sp.typ == 'tour' && z('treff', 'runde', 'Anfang der Runde', TOURS.find(t => t.id == sp.id).ab, 'runde'), car && inArea(car) && z('auto', 'auto', 'Auto', 'Dein gespeicherter Parkplatz', { typ: 'auto' })].filter(Boolean) });
+  const w = ab => { if (ab) set(x.mit ? 'startA' : 'start', ab == 'runde' ? null : ab); preview(sp, { ...x, ab }) }, z = (art, bild, a, b, ab) => el('button.zeile', { onclick: () => w(ab) }, el('span.rund.' + art, icon(bild, 18)), el('span', el('b', a), el('small', b)));
+  suchBlatt({ titel: 'Wo startest du?', wahl: w, oben: [(x.mit ? pos : inArea(pos)) && z('ort', 'ort', 'Mein Standort', x.mit ? 'Da, wo du gerade bist' : 'Nur von hier aus startet die Navigation', null), !x.mit && sp.typ == 'tour' && z('treff', 'runde', 'Anfang der Runde', TOURS.find(t => t.id == sp.id).ab, 'runde'), car && inArea(car) && z('auto', 'auto', 'Auto', 'Dein gespeicherter Parkplatz', { typ: 'auto' }), x.mit && [...new Map(talOrte(data).map(T => [T.ort, T])).values()].map(T => z('treff', 'ort', T.ort, 'bei ' + label(T.l), { typ: 'lift', i: T.l.i }))].flat().filter(Boolean) });
 }
 // Route ab einem beliebigen Ort: erst das Ziel wählen, dann zeigt die Vorschau den Weg
 const vonHier = ab => suchBlatt({ titel: `Wohin ab ${startOrt(ab)?.name || 'hier'}?`, wahl: sp => preview(sp, { ab }), oben: car ? [el('button.zeile', { onclick: () => preview({ typ: 'auto' }, { ab }) }, el('span.rund.auto', icon('auto', 18)), el('span', el('b', 'Auto'), el('small', 'Zurück zum Parkplatz')))] : [] });

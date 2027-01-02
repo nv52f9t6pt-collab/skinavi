@@ -6,6 +6,8 @@ const fc = f => ({ type: 'FeatureCollection', features: f }), feat = (g, c, p = 
 const BM = 'https://mapsneu.wien.gv.at/basemap/';
 const GA = 'https://wmts.geo.admin.ch/1.0.0/';
 // Winterkarte und Relief von basemap.at reichen über die Grenze bis Samnaun. Beim Luftbild hört basemap.at an der Grenze auf, swisstopo beginnt dort: 'grenze://' legt beide übereinander
+// Bei einer Fahrt von Gebiet zu Gebiet ist mehr zu sehen als die Skigebiete
+const WEIT = [9.4, 46.3, 14, 48.2];
 const TILES = { winter: BM + 'bmapoberflaeche/grau/google3857/{z}/{y}/{x}.jpeg', luft: BM + 'bmaporthofoto30cm/normal/google3857/{z}/{y}/{x}.jpeg', luftI: GA + 'ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg', relief: BM + 'bmapgelaende/grau/google3857/{z}/{y}/{x}.jpeg', dem: 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png' };
 const kachelUrl = (t, z, x, y) => TILES[t].replace('{z}', z).replace('{y}', y).replace('{x}', x);
 // Außerhalb ihres Landes liefern beide Dienste Weiß oder ein Bild von einem Pixel. Weiß wird deshalb durchsichtig
@@ -15,13 +17,14 @@ async function grenzKachel({ url }, ab) {
   const c = document.createElement('canvas'), q = c.getContext('2d', { willReadFrequently: true }); c.width = c.height = 256; q.drawImage(a, 0, 0, 256, 256); const d = q.getImageData(0, 0, 256, 256), p = d.data; for (let i = 0; i < p.length; i += 4) if (p[i] > 250 && p[i + 1] > 250 && p[i + 2] > 250) p[i + 3] = 0;
   q.putImageData(d, 0, 0); q.globalCompositeOperation = 'destination-over'; q.drawImage(b, 0, 0, 256, 256); return { data: await createImageBitmap(c) };
 }
+const GRENZE = [[9.75, 46.6], [13.5, 47.8]];
 class Karte {
   constructor(el, data, h) {
     this.h = h; this.data = data; this.follow = true; this.ok = false; if (!globalThis.maplibregl) return; const [w, s, e, n] = this.bounds();
     const ras = (u, max, b = [10.1, 46.87, 13.05, 47.6]) => ({ type: 'raster', tiles: [u], tileSize: 256, maxzoom: max, bounds: b }); maplibregl.addProtocol('grenze', grenzKachel);
     const m = this.m = new maplibregl.Map({
-      container: el, attributionControl: false, minZoom: 8.8, maxZoom: 18, maxBounds: [[9.75, 46.6], [13.5, 47.8]], bounds: [[w, s], [e, n]], fitBoundsOptions: { padding: innerWidth < 760 ? { top: 74, bottom: 136, left: 12, right: 12 } : { top: 30, bottom: 30, left: 460, right: 30 } }, dragRotate: true, pitchWithRotate: false, maxPitch: 65, fadeDuration: 120, localIdeographFontFamily: false,
-      style: { version: 8, sources: { winter: ras(TILES.winter, 17), luft: ras(TILES.luft, 18, [10.5, 47, 13.05, 47.6]), relief: ras(TILES.relief, 17), luftI: ras('grenze://{z}/{x}/{y}', 18, [10.1, 46.87, 10.5, 47.07]) }, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#e4eaf0' } },
+      container: el, attributionControl: false, minZoom: 8.8, maxZoom: 18, maxBounds: GRENZE, bounds: [[w, s], [e, n]], fitBoundsOptions: { padding: innerWidth < 760 ? { top: 74, bottom: 136, left: 12, right: 12 } : { top: 30, bottom: 30, left: 460, right: 30 } }, dragRotate: true, pitchWithRotate: false, maxPitch: 65, fadeDuration: 120, localIdeographFontFamily: false,
+      style: { version: 8, sources: { winter: ras(TILES.winter, 17, WEIT), luft: ras(TILES.luft, 18, [10.5, 47, 13.05, 47.6]), relief: ras(TILES.relief, 17, WEIT), luftI: ras('grenze://{z}/{x}/{y}', 18, [10.1, 46.87, 10.5, 47.07]) }, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#e4eaf0' } },
         { id: 'winter', type: 'raster', source: 'winter', paint: { 'raster-brightness-min': ['interpolate', ['linear'], ['zoom'], 10, .64, 12.5, .47, 15, .42], 'raster-contrast': .2, 'raster-fade-duration': 150 } }, { id: 'kuehl', type: 'background', paint: { 'background-color': '#8fc0ff', 'background-opacity': .1 } },
         { id: 'relief', type: 'raster', source: 'relief', layout: { visibility: 'none' }, paint: { 'raster-brightness-min': .25 } }, { id: 'luft', type: 'raster', source: 'luft', layout: { visibility: 'none' }, paint: { 'raster-saturation': -.15 } },
         { id: 'luftI', type: 'raster', source: 'luftI', layout: { visibility: 'none' }, paint: { 'raster-saturation': -.15 } }] }
@@ -40,13 +43,13 @@ class Karte {
     if (k == 'p') { const w = Math.max(20, 9 + t.length * 7); size(w + 4, 24); x.fillStyle = '#fff'; x.beginPath(); x.roundRect(0, 0, w + 4, 24, 12); x.fill(); x.fillStyle = COL[a]; x.beginPath(); x.roundRect(2, 2, w, 20, 10); x.fill(); x.fillStyle = '#fff'; x.font = '700 11.5px ' + F; x.fillText(t, w / 2 + 2, 12.6) }
     else if (k == 'l') { const w = Math.max(22, 10 + t.length * 7.4); size(w + 4, 22); x.fillStyle = '#fff'; x.beginPath(); x.roundRect(0, 0, w + 4, 22, 6); x.fill(); x.fillStyle = a == 0 ? '#9a4a4a' : '#22262d'; x.beginPath(); x.roundRect(2, 2, w, 18, 4.5); x.fill(); x.fillStyle = '#fff'; x.font = '700 11px ' + F; x.fillText(t, w / 2 + 2, 11.5); if (a == 0) { x.strokeStyle = '#fff'; x.lineWidth = 1.6; x.beginPath(); x.moveTo(5, 18); x.lineTo(w - 1, 4); x.stroke() } }
     else if (k == 'pfeil') { size(12, 12); x.strokeStyle = a; x.lineWidth = 2.4; x.lineCap = x.lineJoin = 'round'; x.beginPath(); x.moveTo(4, 2.5); x.lineTo(8.5, 6); x.lineTo(4, 9.5); x.stroke() }
-    else if (k == 'poi') { const f = { hut: '#a4520c', park: '#2563a8', wc: '#4b5563', hilfe: '#c81e1e', cam: '#5b21b6', auto: '#0b5d43', treff: '#be185d', ziel: '#0b5d43' }[a] || '#444', S = a == 'ziel' || a == 'auto' || a == 'treff' ? 34 : 24; size(S, S); x.fillStyle = '#fff'; x.beginPath(); x.arc(S / 2, S / 2, S / 2, 0, 7); x.fill(); x.fillStyle = t == '0' ? '#8b8f96' : f; x.beginPath(); x.arc(S / 2, S / 2, S / 2 - 2, 0, 7); x.fill(); x.save(); x.translate(S / 2 - 8 * S / 24, S / 2 - 8 * S / 24); x.scale(S / 24 * 16 / 24, S / 24 * 16 / 24); x.strokeStyle = x.fillStyle = '#fff'; x.lineWidth = 2.6; x.lineCap = x.lineJoin = 'round'; const P = new Path2D(ICON[a] || ''); x.stroke(P); x.restore() }
+    else if (k == 'poi') { const f = { hut: '#a4520c', park: '#2563a8', wc: '#4b5563', hilfe: '#c81e1e', cam: '#5b21b6', auto: '#0b5d43', treff: '#be185d', ziel: '#0b5d43', ort: '#1673ff', bus: '#d9480f', zug: '#3b3f8f' }[a] || '#444', S = a == 'ziel' || a == 'auto' || a == 'treff' ? 34 : 24; size(S, S); x.fillStyle = '#fff'; x.beginPath(); x.arc(S / 2, S / 2, S / 2, 0, 7); x.fill(); x.fillStyle = t == '0' ? '#8b8f96' : f; x.beginPath(); x.arc(S / 2, S / 2, S / 2 - 2, 0, 7); x.fill(); x.save(); x.translate(S / 2 - 8 * S / 24, S / 2 - 8 * S / 24); x.scale(S / 24 * 16 / 24, S / 24 * 16 / 24); x.strokeStyle = x.fillStyle = '#fff'; x.lineWidth = 2.6; x.lineCap = x.lineJoin = 'round'; const P = new Path2D(ICON[a] || ''); x.stroke(P); x.restore() }
     else if (k == 'peak') { size(12, 11); x.fillStyle = '#fff'; x.beginPath(); x.moveTo(6, 0); x.lineTo(12, 11); x.lineTo(0, 11); x.fill(); x.fillStyle = '#3a4350'; x.beginPath(); x.moveTo(6, 2.6); x.lineTo(9.9, 9.8); x.lineTo(2.1, 9.8); x.fill() } else size(1, 1);
     m.addImage(id, x.getImageData(0, 0, c.width, c.height), { pixelRatio: R });
   }
   layers() {
     const m = this.m, z = (...a) => ['interpolate', ['exponential', 1.6], ['zoom'], ...a], src = (id, d) => m.addSource(id, { type: 'geojson', data: d || fc([]), tolerance: .2 }), add = (id, type, source, paint, o = {}) => m.addLayer({ id, type, source, paint, layout: o.layout || {}, ...(o.filter ? { filter: o.filter } : {}), ...(o.min ? { minzoom: o.min } : {}) });
-    for (const s of ['area', 'piste', 'lift', 'liftp', 'poi', 'fern', 'route', 'gone', 'track', 'mark', 'treff', 'sel']) src(s); const col = ['match', ['get', 'd'], 1, COL[1], 2, COL[2], 3, COL[3], 4, COL[4], COL[0]], rnd = { 'line-cap': 'round', 'line-join': 'round' };
+    for (const s of ['area', 'piste', 'lift', 'liftp', 'poi', 'fern', 'route', 'gone', 'track', 'mark', 'treff', 'sel', 'strasse']) src(s); const col = ['match', ['get', 'd'], 1, COL[1], 2, COL[2], 3, COL[3], 4, COL[4], COL[0]], rnd = { 'line-cap': 'round', 'line-join': 'round' };
     add('area', 'fill', 'area', { 'fill-color': col, 'fill-opacity': .16 });
     add('piste-rand', 'line', 'piste', { 'line-color': '#fff', 'line-width': z(10, 3, 13, 5, 16, 13), 'line-opacity': .9 }, { layout: rnd, filter: ['!=', ['get', 'z'], 1] });
     add('piste', 'line', 'piste', { 'line-color': col, 'line-width': z(10, 1.8, 13, 3.1, 16, 7.5) }, { layout: rnd, filter: ['all', ['!=', ['get', 'z'], 1], ['!=', ['get', 'd'], 4]] });
@@ -54,6 +57,9 @@ class Karte {
     add('piste-zu', 'line', 'piste', { 'line-color': '#7a828c', 'line-width': z(10, .8, 13, 2.2, 16, 6), 'line-dasharray': [.8, 1.8] }, { filter: ['==', ['get', 'z'], 1] });
     add('sel', 'line', 'sel', { 'line-color': '#ffc21a', 'line-width': z(10, 4, 13, 9, 16, 20), 'line-opacity': .75 }, { layout: rnd });
     add('track-rand', 'line', 'track', { 'line-color': '#fff', 'line-width': z(10, 2.6, 14, 5.5) }, { layout: rnd }); add('track', 'line', 'track', { 'line-color': ['case', ['==', ['get', 'l'], 1], '#8c6bd1', '#6d28d9'], 'line-width': z(10, 1.4, 14, 3) }, { layout: rnd });
+    // Anfahrt: Auto blau, Bus orange, Bahn dunkel. Gestrichelt ist, was nur angedeutet ist
+    const art = ['match', ['get', 'k'], 'auto', '#1673ff', 'bus', '#d9480f', 'bahn', '#3b3f8f', '#4b5563']; add('strasse-rand', 'line', 'strasse', { 'line-color': '#fff', 'line-width': z(7, 5, 11, 7, 16, 15) }, { layout: rnd });
+    add('strasse', 'line', 'strasse', { 'line-color': art, 'line-width': z(7, 3.2, 11, 4.6, 16, 10) }, { layout: rnd, filter: ['==', ['get', 'g'], 0] }); add('strasse-g', 'line', 'strasse', { 'line-color': art, 'line-width': z(7, 3.2, 11, 4, 16, 7), 'line-dasharray': [1.6, 1.3] }, { filter: ['==', ['get', 'g'], 1] });
     add('fern', 'line', 'fern', { 'line-color': '#12805a', 'line-width': z(10, 2.4, 13, 4.6, 16, 10), 'line-opacity': .42 }, { layout: rnd });
     add('gone', 'line', 'gone', { 'line-color': '#7fa598', 'line-width': z(10, 3, 13, 6, 16, 14), 'line-opacity': .7 }, { layout: rnd });
     add('route-rand', 'line', 'route', { 'line-color': '#04382a', 'line-width': z(10, 5, 13, 10, 16, 23) }, { layout: rnd }); add('route', 'line', 'route', { 'line-color': '#19d884', 'line-width': z(10, 3, 13, 6.6, 16, 16.5) }, { layout: rnd });
@@ -89,6 +95,13 @@ class Karte {
     if (k !== undefined) this.zk = k; if (i !== undefined) this.zi = i; if (!this.ok) return; const m = this.m, a = this.zk || '-', b = this.zi ?? -1, an = ['any', ['==', ['get', 'k'], a], ['==', ['get', 'i'], b]];
     m.setFilter('zeig', an); m.setFilter('poi', ['all', ['in', ['get', 'k'], ['literal', ['hut', 'park', 'wc', 'hilfe']]], ['!', an]]); const w = (x, y) => ['case', ['==', ['get', 'i'], b], x, y];
     m.setLayoutProperty('zeig', 'icon-size', ['interpolate', ['linear'], ['zoom'], 10, w(1.4, .72), 13, w(1.75, 1.15)]); m.setLayoutProperty('zeig', 'symbol-sort-key', w(0, 1)); m.setLayoutProperty('zeig', 'text-offset', w(['literal', [0, 1.9]], ['literal', [0, 1.3]]));
+  }
+  // Anfahrt auf der Straße: [{ k: auto|bus|bahn|fuss, pts, g: 1 = nur angedeutet }]. Lange Strecken brauchen mehr Abstand als das Skigebiet
+  strasse(a) {
+    if (!this.m) return; const lang = !!a?.some(x => x.pts.length > 1 && dist(x.pts[0], x.pts.at(-1)) > 15000); if (this.ok) this.m.getSource('strasse').setData(fc((a || []).filter(x => x.pts.length > 1).map(x => feat('LineString', x.pts.map(lo), { k: x.k, g: x.g ? 1 : 0 }))));
+    if (lang == !!this.lang) return; this.lang = lang; const m = this.m;
+    // Für die lange Strecke die Grenzen der Karte öffnen, danach zurück zum alten Ausschnitt, sonst steht man mitten in Tirol
+    if (lang) { this.vorher = { center: m.getCenter(), zoom: m.getZoom(), bearing: m.getBearing() }; m.setMaxBounds(null); m.setMinZoom(4) } else { m.jumpTo(this.vorher); m.setMaxBounds(GRENZE); m.setMinZoom(8.8) }
   }
   select(lines) { if (this.ok) this.m.getSource('sel').setData(fc((lines || []).map(p => feat('LineString', p.map(lo))))) }
   // Eigener Standort mit Blickrichtung
