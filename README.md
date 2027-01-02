@@ -13,6 +13,7 @@ Pisten-Navigation für den Skicircus Saalbach Hinterglemm Leogang Fieberbrunn, d
 - Auto oder Bus und Bahn zu jedem Ziel, auch zwischen Saalbach und Ischgl: Strecke auf der Karte, Fahrzeit und Parkplatz, bei Bus und Bahn Abfahrten und Umstiege. Die Ansagen fürs Auto übernimmt die Karten-App (`js/anfahrt.js`)
 - Umkehrzeit und Warnung, bevor der letzte nötige Lift schließt
 - Lift- und Pistenstatus, Wetter, Schnee, Lawinenlage und Webcams
+- Kameras direkt auf der Karte in allen Gebieten: Ein Tipp zeigt Bild, Wetter genau am Standort, Lifte, Pisten und Hütten daneben (`js/kameras.js`)
 - Runden nach verfügbarer Zeit, eigene Sperren, Treffpunkt
 - Hütten mit Link zur offiziellen Speisekarte, Preisrahmen und Telefon
 - Ohne GPS im Lift geht die Führung oben richtig weiter, alte Live-Daten sind mit Uhrzeit gekennzeichnet
@@ -29,6 +30,7 @@ Pisten-Navigation für den Skicircus Saalbach Hinterglemm Leogang Fieberbrunn, d
 | `js/menu.js` | Hütten: Auswahl an Gerichten und Preisen, von Hand gepflegt |
 | `js/nav.js`, `js/plan.js` | Führung, Zeiten, Umkehrzeit, Runden |
 | `js/anfahrt.js` | Auto, Bus und Bahn zur Talstation. Züge, Bus 260 und Skibus Glemmtal stehen in `FERN`, das vierte Feld einer Fahrt ist ihr letzter Gültigkeitstag |
+| `js/kameras.js` | Kameras auf der Karte und ihr Blatt. Standorte in `CAMPOS` als Lift und Berg- oder Talstation |
 | `js/live.js` | Lift- und Pistenstatus, Wetter, Lawinenlage |
 | `js/map.js`, `js/ui.js`, `js/app.js`, `js/pages.js` | Karte und Oberfläche |
 | `sw.js` | Offline-Speicher. Bei jeder Änderung den Namen `skinavi-…` hochzählen. |
@@ -42,7 +44,7 @@ Pisten-Navigation für den Skicircus Saalbach Hinterglemm Leogang Fieberbrunn, d
 - Ischgl und Samnaun: Liftnamen, Liftnummern, Pistennummern, Namen und Farben nach bergfex.at, gelesen am 2.1.2027. bergfex bietet keine Schnittstelle, darum kommt der laufende Status aus den Live-Karten, und die App verlinkt den Schneebericht
 - Karte, Gelände, Luftbild: basemap.at (CC BY 4.0), Luftbild in Samnaun © swisstopo
 - Höhen: Terrain Tiles auf AWS (Mapzen, unter anderem SRTM und Daten der Länder)
-- Betriebsstatus und Webcams: Live-Karten des Skicircus, des Kitzsteinhorns und der Silvretta Arena
+- Betriebsstatus und Webcams: Live-Karten des Skicircus, des Kitzsteinhorns und der Silvretta Arena. Webcams der Schmittenhöhe: schmitten.at (live-panorama.com und Feratel)
 - Busfahrpläne Winter 2026/27: Salzburg Verkehr, schmitten.at und kitzsteinhorn.at, gelesen am 1.1.2027. Betriebszeiten der Schmittenhöhe: schmitten.at. Live-Daten gibt es für die Schmittenhöhe nicht. Skibus Samnaun und Betriebszeiten Ischgl: ischgl.com und samnaun.ch, gelesen am 2.1.2027
 - Skibus Glemmtal: Aushang der Postbus AG, gültig 19.12.2026 bis 29.3.2027. Züge: Fahrplanbilder 201 und 400 der ÖBB, gültig ab 13.12.2026. Bus 260: Paznauntaler Verkehrsunternehmen, 26.11.2026 bis 2.5.2027. Alle gelesen am 2.1.2027
 - Straßen: Routendienst [routing.openstreetmap.de](https://routing.openstreetmap.de/) von FOSSGIS mit OSRM, höchstens eine Anfrage pro Sekunde, Ergebnisse werden 30 Tage gespeichert
